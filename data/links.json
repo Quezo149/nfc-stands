@@ -1,0 +1,50 @@
+{
+  "actualizado": "2026-12-02",
+  "dispositivos": [
+    {
+      "id": "DEMO-RES-01",
+      "tipo": "stand",
+      "rubro": "resenas",
+      "cliente": "Cafetería Demo",
+      "etiqueta": "Mesón de caja",
+      "destino": "https://search.google.com/local/writereview?placeid=REEMPLAZAR_PLACE_ID",
+      "activo": true
+    },
+    {
+      "id": "DEMO-MESA-04",
+      "tipo": "stand",
+      "rubro": "carta",
+      "cliente": "Restorán Demo",
+      "etiqueta": "Mesa 4",
+      "destino": "https://example.com/carta?mesa=4",
+      "activo": true
+    },
+    {
+      "id": "DEMO-PEL-01",
+      "tipo": "stand",
+      "rubro": "agenda",
+      "cliente": "Peluquería Demo",
+      "etiqueta": "Recepción",
+      "destino": "https://example.com/agenda",
+      "activo": true
+    },
+    {
+      "id": "FQ-CARD-01",
+      "tipo": "tarjeta",
+      "rubro": "contacto",
+      "cliente": "Felipe Quezada",
+      "etiqueta": "Tarjeta personal",
+      "destino": "https://quezito.net",
+      "activo": true
+    },
+    {
+      "id": "DEMO-OFF-01",
+      "tipo": "stand",
+      "rubro": "resenas",
+      "cliente": "Cliente dado de baja",
+      "etiqueta": "Prueba de chip inactivo",
+      "destino": "https://example.com",
+      "activo": false
+    }
+  ]
+}

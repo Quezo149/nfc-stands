@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stands y tarjetas NFC — Plan del prototipo</title>
+<script src="vendor/qrcode.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg:#f6f6f4; --fg:#1b1b1b; --mut:#6b6b6b; --card:#ffffff; --line:#e3e3e0;
+    --acc:#2f6f5e; --acc-soft:#e4efeb; --warn:#a4561b; --warn-soft:#f7ebe0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141515; --fg:#ececec; --mut:#9a9a9a; --card:#1d1f1f; --line:#2c2f2f;
+            --acc:#6cc0a6; --acc-soft:#1f2e2a; --warn:#e3a46b; --warn-soft:#2f261e; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:32px 20px 80px; }
+  header h1 { font-size:1.8rem; margin:0 0 6px; letter-spacing:-.01em; }
+  header p { color:var(--mut); margin:0; max-width:640px; }
+  .progress { margin:22px 0 8px; height:8px; background:var(--line); border-radius:99px; overflow:hidden; }
+  .progress > div { height:100%; width:0; background:var(--acc); transition:width .3s; }
+  .ptext { font-size:.85rem; color:var(--mut); }
+
+  nav.tabs { display:flex; gap:6px; margin:28px 0 18px; flex-wrap:wrap; }
+  nav.tabs button { font:inherit; font-size:.92rem; padding:8px 14px; border-radius:99px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+  nav.tabs button.on { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin:8px 0 28px; }
+  .flow div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:.88rem; position:relative; }
+  .flow b { display:block; font-size:.95rem; margin-bottom:2px; }
+  .flow span { color:var(--mut); }
+  @media (max-width:700px) { .flow { grid-template-columns:1fr 1fr; } }
+
+  .phase { margin-top:30px; }
+  .phase h2 { font-size:1.05rem; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:0 0 12px; font-weight:600; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:10px; overflow:hidden; }
+  .step > summary { list-style:none; cursor:pointer; padding:16px 18px; display:flex; align-items:center; gap:14px; }
+  .step > summary::-webkit-details-marker { display:none; }
+  .num { flex:none; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:.9rem; border:2px solid var(--line); }
+  .step.done .num { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .st { flex:1; }
+  .st b { display:block; }
+  .st span { color:var(--mut); font-size:.88rem; }
+  .count { font-size:.8rem; color:var(--mut); white-space:nowrap; }
+  .body { padding:0 18px 18px 64px; }
+  @media (max-width:600px) { .body { padding-left:18px; } }
+  .body h4 { margin:14px 0 6px; font-size:.85rem; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); }
+  .body ul { margin:0; padding-left:0; list-style:none; }
+  .body li { padding:4px 0; }
+  .body label { display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
+  .body input[type=checkbox] { margin-top:5px; accent-color:var(--acc); width:16px; height:16px; flex:none; }
+  .body input:checked + span { color:var(--mut); text-decoration:line-through; }
+  .note { background:var(--acc-soft); border-radius:10px; padding:10px 12px; font-size:.9rem; margin-top:12px; }
+  .note.warn { background:var(--warn-soft); }
+  code { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.85em; background:var(--bg); border:1px solid var(--line); padding:1px 5px; border-radius:5px; word-break:break-all; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; overflow:auto; font-size:.82rem; margin:8px 0 0; }
+  .tag { display:inline-block; font-size:.72rem; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--mut); margin-left:6px; vertical-align:middle; }
+
+  /* Simulador */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
+  .dev { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .dev.off { opacity:.6; }
+  .dev h3 { margin:0; font-size:1rem; }
+  .dev .meta { font-size:.85rem; color:var(--mut); }
+  .qr { background:#fff; border-radius:10px; padding:10px; align-self:center; line-height:0; }
+  .qr svg { width:150px; height:150px; }
+  .actions { display:flex; gap:8px; margin-top:auto; }
+  .actions a, .actions button { flex:1; text-align:center; font:inherit; font-size:.88rem; padding:8px; border-radius:9px; border:1px solid var(--line); background:transparent; color:var(--fg); text-decoration:none; cursor:pointer; }
+  .actions a.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .hidden { display:none; }
+  footer { margin-top:40px; color:var(--mut); font-size:.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Stands y tarjetas NFC</h1>
+    <p>Plan del prototipo paso a paso. La idea central: cada chip guarda una URL fija que nunca cambia, y el destino real se decide en un registro que podemos editar cuando queramos. Así se puede avanzar todo ahora, sin tener las tarjetas en la mano.</p>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="ptext" id="ptext"></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="on" data-tab="plan">Plan</button>
+    <button data-tab="sim">Simulador</button>
+    <button data-tab="ref">Referencia técnica</button>
+  </nav>
+
+  <!-- PLAN -->
+  <section id="tab-plan">
+    <div class="flow">
+      <div><b>1. Toque o escaneo</b><span>El cliente acerca el teléfono al stand o escanea el QR.</span></div>
+      <div><b>2. URL fija</b><span><code>/t/?id=DEMO-RES-01</code> grabada en el chip.</span></div>
+      <div><b>3. Página puente</b><span>Busca el ID en <code>links.json</code>.</span></div>
+      <div><b>4. Destino</b><span>Reseña de Google, carta, agenda o contacto.</span></div>
+    </div>
+    <div id="phases"></div>
+  </section>
+
+  <!-- SIMULADOR -->
+  <section id="tab-sim" class="hidden">
+    <p class="mut" style="color:var(--mut);margin-top:0">Cada tarjeta representa un chip registrado en <code>data/links.json</code>. El QR contiene exactamente la misma URL que se grabará en el chip: escanearlo con el teléfono es la prueba más fiel que podemos hacer sin las tarjetas.</p>
+    <div class="grid" id="devs"></div>
+  </section>
+
+  <!-- REFERENCIA -->
+  <section id="tab-ref" class="hidden">
+    <div class="step" style="padding:18px">
+      <b>Estructura del repositorio</b>
+<pre>/
+├── index.html        este plan + simulador
+├── grabar.html       grabador Web NFC (Chrome Android)
+├── t/index.html      página puente: lee el ID y redirige
+└── data/links.json   registro de chips y destinos</pre>
+      <h4 style="margin:18px 0 6px;font-size:.85rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em">Formato de un dispositivo</h4>
+<pre>{
+  "id": "DEMO-MESA-04",     // único, en mayúsculas, nunca se reutiliza
+  "tipo": "stand",          // stand | tarjeta | sticker
+  "rubro": "carta",         // resenas | carta | agenda | contacto
+  "cliente": "Restorán Demo",
+  "etiqueta": "Mesa 4",
+  "destino": "https://…",   // lo único que cambia con el tiempo
+  "activo": true            // false = muestra aviso en vez de redirigir
+}</pre>
+      <h4 style="margin:18px 0 6px;font-size:.85rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em">Convención de IDs</h4>
+      <p style="margin:0">Cliente + rubro + número: <code>CAFEDEMO-RES-01</code>, <code>RESTO-MESA-04</code>, <code>PELU-AGE-01</code>. Corto, legible y fácil de escribir a mano en el reverso del stand.</p>
+      <h4 style="margin:18px 0 6px;font-size:.85rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em">Destinos por rubro</h4>
+      <ul style="margin:0;padding-left:18px">
+        <li><b>Reseñas Google:</b> <code>https://search.google.com/local/writereview?placeid=PLACE_ID</code> (el Place ID se obtiene con el buscador de Place ID de Google Maps Platform).</li>
+        <li><b>Carta por mesa:</b> URL de la carta con <code>?mesa=N</code>, para saber desde qué mesa se abrió.</li>
+        <li><b>Agenda:</b> link de reserva del sistema que ya use la peluquería, o un Google Calendar de citas.</li>
+        <li><b>Contacto:</b> portafolio en quezito.net o un archivo <code>.vcf</code>.</li>
+      </ul>
+      <h4 style="margin:18px 0 6px;font-size:.85rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em">Modo prueba</h4>
+      <p style="margin:0">Agrega <code>&amp;debug</code> a la URL de un chip para ver qué destino tiene sin ser redirigido: <code>t/?id=DEMO-RES-01&amp;debug</code>.</p>
+    </div>
+  </section>
+
+  <footer>Prototipo — Felipe Quezada y Luis Casado. El avance de las casillas se guarda en este navegador.</footer>
+</div>
+
+<script>
+// ---------- Contenido del plan ----------
+const PHASES = [
+  { title: 'Fase 0 — Ahora, sin tarjetas', steps: [
+    { t:'Definir la arquitectura', s:'Chip con URL fija + registro editable', tasks:[
+        'Acordar con Luis que el chip nunca apunta directo al destino, sino a la página puente',
+        'Definir los rubros del piloto: reseñas, carta por mesa, agenda, contacto',
+        'Definir la convención de IDs (ver Referencia técnica)'],
+      done:'Ambos pueden explicar el flujo de 4 pasos sin mirar el diagrama.' },
+    { t:'Elegir el dominio de los chips', s:'La decisión más importante: no se puede cambiar después', tasks:[
+        'Decidir la URL base: subdominio propio (ej. nfc.quezito.net) en vez de usuario.github.io',
+        'Apuntar el subdominio a GitHub Pages desde Cloudflare (registro CNAME)',
+        'Activar "Enforce HTTPS" en la configuración de Pages'],
+      done:'La URL base responde con HTTPS en el dominio elegido.',
+      warn:'Lo que se graba en el chip queda en terreno por años. Si usas la URL de github.io y mañana mueves el hosting, todos los stands entregados dejan de funcionar. Con un dominio propio solo cambias a dónde apunta.' },
+    { t:'Montar el repositorio', s:'GitHub Pages con los 4 archivos del prototipo', tasks:[
+        'Crear el repo (ej. Quezo149/nfc-stands) y subir index.html, grabar.html, t/ y data/',
+        'Activar GitHub Pages desde la rama main, carpeta raíz',
+        'Agregar a Luis como colaborador'],
+      done:'El plan y el simulador se abren desde la URL pública.',
+      note:'Si el repo es privado, Pages requiere plan pago de GitHub. Para el prototipo, público basta: links.json no tiene datos sensibles, solo URLs públicas.' },
+    { t:'Llenar el registro de prueba', s:'data/links.json con casos reales y casos de error', tasks:[
+        'Reemplazar el Place ID de ejemplo por el de un negocio real (puede ser uno conocido)',
+        'Dejar al menos un ID inactivo para probar el aviso',
+        'Probar un ID inexistente para ver el mensaje de "no reconocido"'],
+      done:'Los 3 comportamientos (redirige, inactivo, desconocido) funcionan.' },
+    { t:'Probar con QR y el simulador', s:'La prueba más cercana a un chip real', tasks:[
+        'Escanear cada QR del simulador con un Android y con un iPhone',
+        'Medir que la redirección se sienta inmediata (menos de 1 a 2 segundos)',
+        'Probar con datos móviles, no solo Wi-Fi',
+        'Editar un destino en links.json y confirmar que el mismo QR ahora lleva al nuevo destino'],
+      done:'Cambiar un destino no requiere tocar el QR ni el chip.' }
+  ]},
+  { title: 'Fase 1 — Cuando lleguen las NTAG215', steps: [
+    { t:'Verificar los chips', s:'Confirmar que llegó lo que se pidió', tasks:[
+        'Leer un chip con NFC Tools: tipo NTAG215, 504 bytes utilizables',
+        'Confirmar que vienen vacíos y sin bloqueo',
+        'Contar unidades y apartar 2 o 3 solo para pruebas destructivas'],
+      done:'Sabemos que los chips son grabables y cuántos hay.' },
+    { t:'Grabar la primera tanda', s:'grabar.html en Chrome Android, o NFC Tools', tasks:[
+        'Abrir grabar.html desde la URL pública en un Android con NFC activado',
+        'Elegir el ID, grabar y verificar con "Leer chip"',
+        'Anotar el ID a mano en el reverso de cada tarjeta',
+        'Registrar el número de serie del chip junto al ID (sirve para soporte)'],
+      done:'Cada chip grabado abre su destino al acercarlo.',
+      warn:'No bloquees (lock) ningún chip todavía. El bloqueo es permanente; se hace solo cuando el dominio y el ID sean definitivos y el stand vaya a terreno.' },
+    { t:'Pruebas de lectura en condiciones reales', s:'Lo que no se puede simular', tasks:[
+        'Probar con iPhone (lectura en segundo plano) y varios Android',
+        'Probar a través de acrílico, madera y cartón del grosor del stand',
+        'Probar con fundas gruesas y con fundas con anillo o soporte magnético',
+        'Probar el chip sobre o cerca de metal (los mesones metálicos lo anulan; ahí se necesita chip anti-metal)',
+        'Anotar la distancia máxima de lectura en cada caso'],
+      done:'Tenemos una lista de materiales que funcionan y los que no.' }
+  ]},
+  { title: 'Fase 2 — Piloto', steps: [
+    { t:'Diseñar el stand físico', s:'Que la gente entienda qué hacer sin explicarle', tasks:[
+        'Texto de llamada a la acción claro (ej. "Acerca tu teléfono y déjanos tu reseña")',
+        'Ícono de NFC visible y marca del punto exacto donde va el chip',
+        'QR impreso como respaldo para teléfonos sin NFC o con NFC apagado',
+        'Diseño sobrio, adaptable por rubro y por cliente'],
+      done:'Una persona que no conoce el sistema lo usa sola al primer intento.' },
+    { t:'Cliente piloto', s:'Un negocio real, un rubro, unas semanas', tasks:[
+        'Elegir un negocio cercano y conocido para el piloto (idealmente reseñas, es lo más simple)',
+        'Instalar 1 a 3 stands y bloquear esos chips',
+        'Comparar cantidad de reseñas antes y después del piloto',
+        'Recoger comentarios del dueño y del personal'],
+      done:'Hay un número concreto que mostrarle al siguiente cliente.' },
+    { t:'Decidir el hosting definitivo', s:'Cuándo GitHub Pages deja de alcanzar', tasks:[
+        'Evaluar si se necesitan métricas de toques por stand (GitHub Pages no registra nada por sí solo)',
+        'Opción simple: analítica de Cloudflare sobre el dominio',
+        'Opción completa: mover la página puente a un Cloudflare Worker que cuente toques por ID',
+        'Definir quién edita links.json y cómo (directo en GitHub o un panel simple)'],
+      done:'Sabemos cuántos toques tuvo cada stand del piloto.',
+      note:'Como los chips apuntan al dominio propio, este cambio es invisible para los stands ya instalados.' }
+  ]}
+];
+
+// ---------- Estado (guardado local) ----------
+const KEY = 'nfc-plan-v1';
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+// ---------- Render del plan ----------
+function renderPlan() {
+  const root = document.getElementById('phases');
+  let n = 0;
+  root.innerHTML = PHASES.map(ph => '<div class="phase"><h2>' + ph.title + '</h2>' + ph.steps.map(st => {
+    n++;
+    const tasks = st.tasks.map((t, i) => {
+      const k = n + '-' + i;
+      return '<li><label><input type="checkbox" data-k="' + k + '"' + (state[k] ? ' checked' : '') + '><span>' + t + '</span></label></li>';
+    }).join('');
+    return '<details class="step" data-n="' + n + '" data-total="' + st.tasks.length + '">' +
+      '<summary><div class="num">' + n + '</div><div class="st"><b>' + st.t + '</b><span>' + st.s + '</span></div><div class="count"></div></summary>' +
+      '<div class="body"><h4>Tareas</h4><ul>' + tasks + '</ul>' +
+      '<h4>Listo cuando</h4><p style="margin:0">' + st.done + '</p>' +
+      (st.warn ? '<div class="note warn"><b>Ojo:</b> ' + st.warn + '</div>' : '') +
+      (st.note ? '<div class="note">' + st.note + '</div>' : '') +
+      '</div></details>';
+  }).join('') + '</div>').join('');
+
+  root.addEventListener('change', e => {
+    if (e.target.dataset.k) { state[e.target.dataset.k] = e.target.checked; save(); updateProgress(); }
+  });
+  updateProgress();
+  // abrir el primer paso pendiente
+  const first = [...document.querySelectorAll('.step')].find(s => !s.classList.contains('done'));
+  if (first) first.open = true;
+}
+
+function updateProgress() {
+  let total = 0, done = 0, stepsDone = 0, steps = 0;
+  document.querySelectorAll('.step[data-n]').forEach(s => {
+    const boxes = s.querySelectorAll('input[type=checkbox]');
+    const c = [...boxes].filter(b => b.checked).length;
+    total += boxes.length; done += c; steps++;
+    s.querySelector('.count').textContent = c + '/' + boxes.length;
+    const full = c === boxes.length;
+    s.classList.toggle('done', full);
+    if (full) stepsDone++;
+  });
+  document.getElementById('bar').style.width = (total ? done / total * 100 : 0) + '%';
+  document.getElementById('ptext').textContent = stepsDone + ' de ' + steps + ' pasos completos — ' + done + ' de ' + total + ' tareas';
+}
+
+// ---------- Simulador ----------
+const FALLBACK = { dispositivos: [
+  { id:'DEMO-RES-01', tipo:'stand', rubro:'resenas', cliente:'Cafetería Demo', etiqueta:'Mesón de caja', destino:'https://search.google.com/local/writereview?placeid=REEMPLAZAR_PLACE_ID', activo:true },
+  { id:'DEMO-MESA-04', tipo:'stand', rubro:'carta', cliente:'Restorán Demo', etiqueta:'Mesa 4', destino:'https://example.com/carta?mesa=4', activo:true }
+]};
+const RUBRO = { resenas:'Reseñas Google', carta:'Carta por mesa', agenda:'Agenda', contacto:'Contacto' };
+
+async function renderSim() {
+  let data;
+  try { data = await (await fetch('data/links.json', { cache:'no-store' })).json(); }
+  catch (e) { data = FALLBACK; }
+  const base = new URL('t/', location.href).href;
+  document.getElementById('devs').innerHTML = data.dispositivos.map(d => {
+    const url = base + '?id=' + encodeURIComponent(d.id);
+    let svg = '';
+    if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize:4, margin:0, scalable:true }); }
+    return '<div class="dev' + (d.activo ? '' : ' off') + '">' +
+      '<h3>' + d.id + '<span class="tag">' + (d.activo ? (RUBRO[d.rubro] || d.rubro) : 'inactivo') + '</span></h3>' +
+      '<div class="meta">' + d.cliente + ' · ' + d.etiqueta + ' · ' + d.tipo + '</div>' +
+      (svg ? '<div class="qr">' + svg + '</div>' : '') +
+      '<div class="meta">Chip: <code>' + url + '</code></div>' +
+      '<div class="actions"><a class="pri" target="_blank" rel="noopener" href="' + url + '">Simular toque</a>' +
+      '<a target="_blank" rel="noopener" href="' + url + '&debug">Ver destino</a></div></div>';
+  }).join('');
+}
+
+// ---------- Pestañas ----------
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['plan','sim','ref'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+}));
+
+renderPlan();
+renderSim();
+</script>
+</body>
+</html>

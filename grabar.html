@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Grabador NFC</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f4; --fg:#1b1b1b; --mut:#6b6b6b; --card:#fff; --line:#e3e3e0; --acc:#2f6f5e; --warn:#a4561b; --ok:#2f6f5e; --err:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141515; --fg:#ececec; --mut:#9a9a9a; --card:#1d1f1f; --line:#2c2f2f; --acc:#6cc0a6; --warn:#e3a46b; --ok:#6cc0a6; --err:#f2a39d; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding:20px; }
+  main { max-width:520px; margin:0 auto; }
+  h1 { font-size:1.3rem; margin:0 0 4px; }
+  .mut { color:var(--mut); font-size:.92rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:16px; }
+  label { display:block; font-weight:600; font-size:.9rem; margin:12px 0 6px; }
+  select, input { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--fg); font:inherit; }
+  button { margin-top:14px; width:100%; padding:12px; border:0; border-radius:10px; background:var(--acc); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.sec { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  code { font-size:.85rem; word-break:break-all; }
+  #log { margin-top:14px; font-size:.9rem; min-height:1.5em; }
+  .ok { color:var(--ok); } .err { color:var(--err); } .warn { color:var(--warn); }
+  a { color:var(--acc); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Grabador NFC</h1>
+  <p class="mut">Graba la URL fija de un dispositivo en un chip NTAG215. Funciona en Chrome para Android con NFC activado. En iPhone usa la app NFC Tools.</p>
+
+  <div class="card">
+    <p id="support" class="mut"></p>
+    <label for="dev">Dispositivo</label>
+    <select id="dev"></select>
+    <label for="url">URL que se grabará</label>
+    <input id="url" readonly>
+    <button id="write">Grabar chip</button>
+    <button id="read" class="sec">Leer chip (verificar)</button>
+    <div id="log"></div>
+  </div>
+
+  <p class="mut" style="margin-top:16px">No bloquees (lock) el chip hasta que el dominio y el ID sean definitivos: el bloqueo es permanente. <a href="./">Volver al plan</a></p>
+</main>
+<script>
+const BASE = new URL('t/', location.href).href; // cambia esto si usas dominio propio
+const $ = s => document.querySelector(s);
+const log = (msg, cls) => { $('#log').className = cls || ''; $('#log').textContent = msg; };
+const hasNFC = 'NDEFReader' in window;
+
+$('#support').innerHTML = hasNFC
+  ? '<span class="ok">Web NFC disponible en este navegador.</span>'
+  : '<span class="warn">Este navegador no soporta Web NFC. Abre esta página en Chrome para Android, o graba la URL con NFC Tools.</span>';
+$('#write').disabled = $('#read').disabled = !hasNFC;
+
+fetch('data/links.json', { cache:'no-store' }).then(r => r.json()).then(data => {
+  data.dispositivos.forEach(d => {
+    const o = document.createElement('option');
+    o.value = d.id; o.textContent = d.id + ' — ' + d.cliente + ' (' + d.etiqueta + ')';
+    $('#dev').appendChild(o);
+  });
+  update();
+}).catch(() => log('No se pudo cargar data/links.json.', 'err'));
+
+function update() { $('#url').value = BASE + '?id=' + encodeURIComponent($('#dev').value); }
+$('#dev').addEventListener('change', update);
+
+$('#write').addEventListener('click', async () => {
+  try {
+    const nfc = new NDEFReader();
+    log('Acerca el chip a la parte trasera del teléfono…');
+    await nfc.write({ records: [{ recordType: 'url', data: $('#url').value }] });
+    log('Chip grabado. Verifícalo con "Leer chip".', 'ok');
+  } catch (e) { log('Error al grabar: ' + e.message, 'err'); }
+});
+
+$('#read').addEventListener('click', async () => {
+  try {
+    const nfc = new NDEFReader();
+    await nfc.scan();
+    log('Acerca el chip para leerlo…');
+    nfc.onreading = ev => {
+      const rec = ev.message.records.find(r => r.recordType === 'url');
+      const txt = rec ? new TextDecoder().decode(rec.data) : '(sin registro URL)';
+      const ok = txt === $('#url').value;
+      log('Serie: ' + ev.serialNumber + ' | URL: ' + txt + (ok ? ' | Coincide' : ' | No coincide con el seleccionado'), ok ? 'ok' : 'warn');
+    };
+    nfc.onreadingerror = () => log('No se pudo leer el chip. ¿Está vacío o mal formateado?', 'err');
+  } catch (e) { log('Error al leer: ' + e.message, 'err'); }
+});
+</script>
+</body>
+</html>

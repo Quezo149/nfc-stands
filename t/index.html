@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Redirigiendo…</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f4; --fg:#1b1b1b; --mut:#6b6b6b; --card:#fff; --line:#e3e3e0; --acc:#2f6f5e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141515; --fg:#ececec; --mut:#9a9a9a; --card:#1d1f1f; --line:#2c2f2f; --acc:#6cc0a6; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg);
+         font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding:24px; }
+  .box { max-width:420px; width:100%; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:28px; text-align:center; }
+  h1 { font-size:1.15rem; margin:0 0 8px; }
+  p { color:var(--mut); margin:0 0 16px; }
+  a.btn { display:inline-block; background:var(--acc); color:#fff; text-decoration:none; padding:10px 18px; border-radius:10px; font-weight:600; }
+  pre { text-align:left; font-size:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; }
+  .spin { width:28px; height:28px; border:3px solid var(--line); border-top-color:var(--acc); border-radius:50%; margin:0 auto 16px; animation:s 0.8s linear infinite; }
+  @keyframes s { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="box" id="box">
+  <div class="spin"></div>
+  <h1>Abriendo…</h1>
+  <p>Un momento, te estamos llevando al destino.</p>
+</div>
+<script>
+(async function () {
+  const box = document.getElementById('box');
+  const params = new URLSearchParams(location.search);
+  const id = (params.get('id') || '').trim().toUpperCase();
+  const debug = params.has('debug');
+
+  function show(title, msg, extra) {
+    box.innerHTML = '<h1>' + title + '</h1><p>' + msg + '</p>' + (extra || '');
+  }
+
+  if (!id) { show('Enlace incompleto', 'Este chip o código no trae un identificador.'); return; }
+
+  let data;
+  try {
+    const res = await fetch('../data/links.json', { cache: 'no-store' });
+    data = await res.json();
+  } catch (e) {
+    show('Sin conexión', 'No pudimos cargar el destino. Revisa tu conexión e inténtalo de nuevo.');
+    return;
+  }
+
+  const d = (data.dispositivos || []).find(x => x.id.toUpperCase() === id);
+
+  if (debug) {
+    show('Modo prueba: ' + id, d ? 'Dispositivo encontrado. No se redirige en modo prueba.' : 'ID no registrado.',
+      '<pre>' + JSON.stringify(d || null, null, 2) + '</pre>' +
+      (d && d.activo ? '<a class="btn" href="' + d.destino + '">Ir al destino</a>' : ''));
+    return;
+  }
+
+  if (!d) { show('Código no reconocido', 'Este chip todavía no está asociado a ningún destino.'); return; }
+  if (!d.activo) { show('Servicio no disponible', 'Este punto de contacto está temporalmente desactivado.'); return; }
+
+  location.replace(d.destino);
+})();
+</script>
+</body>
+</html>
