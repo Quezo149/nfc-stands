@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo NFC — del toque al cliente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  /* VOICE: sobrio, técnico, de demostración comercial
+     IDEA: el recorrido de un toque como una línea con estaciones
+     PICTURE: teléfono real funcionando + línea de arquitectura que se enciende por tramo
+     COLOUR and TYPE: tinta oscura, verde quezito como único acento; Figtree
+     LAYOUT: stands a la izquierda, teléfono al centro, recorrido a la derecha; se apila en móvil */
+  :root { color-scheme:light dark;
+    --bg:light-dark(#f4f5f3,#0f1312); --card:light-dark(#fff,#171d1b); --line:light-dark(#dfe3e0,#26302d);
+    --fg:light-dark(#151918,#eef2f0); --mut:light-dark(#66706c,#93a19c); --acc:light-dark(#2f6f5e,#6cc0a6); --acc-soft:light-dark(#e2efea,#1d2c28); }
+  :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 Figtree, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x:clip; }
+  .wrap { max-width:1240px; margin:0 auto; padding:clamp(20px,3vw,40px) max(4vw,16px) 60px; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; margin-bottom:26px; }
+  h1 { font-size:clamp(28px,3.4vw,44px); line-height:1.05; margin:0; text-wrap:balance; letter-spacing:-.02em; }
+  header p { color:var(--mut); margin:8px 0 0; max-width:620px; }
+  header a { color:var(--acc); font-weight:600; text-decoration:none; }
+
+  .stage { display:grid; grid-template-columns:minmax(0,280px) auto minmax(0,1fr); gap:clamp(20px,3vw,44px); align-items:start; }
+  @media (max-width:1000px) { .stage { grid-template-columns:minmax(0,1fr) auto; } .route { grid-column:1 / -1; } }
+  @media (max-width:680px) { .stage { grid-template-columns:minmax(0,1fr); } .phone-col { order:-1; } }
+
+  /* Stands */
+  .label { font-size:.85rem; color:var(--mut); font-weight:600; margin:0 0 10px; }
+  .stands { display:grid; gap:8px; }
+  .stand { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:10px 12px; border-radius:14px; border:1px solid var(--line);
+           background:var(--card); color:var(--fg); font:inherit; text-align:left; cursor:pointer; }
+  .stand:hover { border-color:var(--acc); }
+  .stand.on { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc) inset; }
+  .stand .dot { width:34px; height:34px; border-radius:10px; flex:none; display:grid; place-items:center; color:#fff; font-weight:800; font-size:.8rem; }
+  .stand b { display:block; font-size:.95rem; line-height:1.2; }
+  .stand small { color:var(--mut); font-size:.8rem; }
+  .stand .mode { margin-left:auto; font-size:.72rem; color:var(--mut); border:1px solid var(--line); border-radius:99px; padding:2px 8px; white-space:nowrap; }
+
+  /* Teléfono */
+  .phone-col { display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .phone { width:340px; max-width:100%; height:680px; border-radius:44px; background:#0b0d0d; padding:12px; position:relative;
+           box-shadow:0 30px 70px rgba(0,0,0,.28), inset 0 0 0 2px #2a2f2e; }
+  .screen { position:relative; height:100%; border-radius:34px; overflow:hidden; background:#fff; display:flex; flex-direction:column; }
+  .urlbar { flex:none; display:flex; align-items:center; gap:8px; padding:30px 14px 10px; background:#f2f2f2; color:#333; font-size:.78rem; border-bottom:1px solid #e2e2e2; }
+  .urlbar .lock { width:12px; height:12px; flex:none; }
+  .urlbar span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#e6e6e6; border-radius:99px; padding:5px 10px; transition:background .3s; }
+  .urlbar span.flash { background:#cfeadf; }
+  .notch { position:absolute; top:8px; left:50%; transform:translateX(-50%); width:90px; height:22px; border-radius:99px; background:#0b0d0d; z-index:2; }
+  iframe { flex:1; width:100%; border:0; background:#fff; }
+  .idle { position:absolute; inset:66px 0 0; display:grid; place-items:center; text-align:center; padding:30px; background:#f7f7f6; color:#555; }
+  .idle svg { width:70px; height:70px; color:#2f6f5e; margin-bottom:12px; }
+  .waves { position:absolute; left:50%; top:46%; width:120px; height:120px; margin:-60px 0 0 -60px; pointer-events:none; }
+  .waves i { position:absolute; inset:0; border:2px solid #6cc0a6; border-radius:50%; opacity:0; }
+  .tap .waves i { animation:wave 1s ease-out forwards; }
+  .tap .waves i:nth-child(2) { animation-delay:.2s; } .tap .waves i:nth-child(3) { animation-delay:.4s; }
+  @keyframes wave { from { transform:scale(.3); opacity:.9; } to { transform:scale(1.6); opacity:0; } }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .btn { min-height:44px; padding:10px 18px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; font-weight:600; cursor:pointer; }
+  .btn.pri { background:var(--acc); border-color:var(--acc); color:light-dark(#fff,#0f1312); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btn:focus-visible, .stand:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
+
+  /* Recorrido */
+  .route ol { list-style:none; margin:0; padding:0; position:relative; }
+  .route ol::before { content:""; position:absolute; left:19px; top:20px; bottom:20px; width:4px; border-radius:4px; background:var(--line); }
+  .route li { position:relative; display:flex; gap:16px; padding:0 0 18px; }
+  .route .st { flex:none; width:42px; height:42px; border-radius:50%; background:var(--card); border:4px solid var(--line); display:grid; place-items:center; z-index:1; transition:all .3s; }
+  .route .st svg { width:18px; height:18px; color:var(--mut); }
+  .route .tx { padding-top:6px; }
+  .route .tx b { display:block; }
+  .route .tx small { color:var(--mut); display:block; font-size:.86rem; }
+  .route .tx code { font-size:.78rem; background:var(--acc-soft); border-radius:6px; padding:1px 6px; overflow-wrap:anywhere; }
+  .route li.past .st { border-color:var(--acc); }
+  .route li.past .st svg { color:var(--acc); }
+  .route li.now .st { border-color:var(--acc); background:var(--acc); transform:scale(1.08); }
+  .route li.now .st svg { color:light-dark(#fff,#0f1312); }
+  .route li.now .tx b { color:var(--acc); }
+  .note { margin-top:6px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; font-size:.92rem; }
+  .note > b:first-child { display:block; margin-bottom:2px; }
+  footer { margin-top:36px; color:var(--mut); font-size:.85rem; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Del toque al sitio del cliente</h1>
+      <p>Demostración simulada del recorrido: el chip abre una dirección fija de quezito.net, nuestro puente decide qué mostrar y recién ahí aparece el negocio. Clientes y dominios ficticios.</p>
+    </div>
+    <a href="./">Ver el plan del prototipo</a>
+  </header>
+
+  <div class="stage">
+    <section>
+      <p class="label">1. Elige un stand o tarjeta</p>
+      <div class="stands" id="stands"></div>
+    </section>
+
+    <section class="phone-col">
+      <div class="phone" id="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="urlbar"><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="url">Pantalla bloqueada</span></div>
+          <iframe id="view" title="Pantalla del teléfono simulado"></iframe>
+          <div class="idle" id="idle"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 8.5a8 8 0 0 1 0 7 M9.5 6.5a12 12 0 0 1 0 11 M13 4.5a16 16 0 0 1 0 15"/></svg><div>Elige un stand y presiona<br><b>Acercar teléfono</b></div></div></div>
+          <div class="waves"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn pri" id="tap" disabled>Acercar teléfono</button>
+        <button class="btn" id="back" disabled>Atrás</button>
+      </div>
+    </section>
+
+    <section class="route">
+      <p class="label">2. Recorrido de la arquitectura</p>
+      <ol id="route"></ol>
+      <div class="note" id="note"><b>Esperando un toque</b>Cada paso del recorrido se enciende a medida que avanza en el teléfono.</div>
+    </section>
+  </div>
+
+  <footer>Simulación con fines de demostración. En producción el chip apuntará a nfc.quezito.net; hoy el prototipo vive en GitHub Pages.</footer>
+</div>
+
+<script>
+{
+  const CHIP_HOST = 'nfc.quezito.net';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const ico = p => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+
+  const STEPS = [
+    { k:'stand',   t:'Stand o tarjeta', i:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 17h4"/>' },
+    { k:'chip',    t:'Chip NFC: URL fija', i:'<path d="M6 8.5a8 8 0 0 1 0 7 M10 6a12 12 0 0 1 0 12 M14 4a16 16 0 0 1 0 16"/>' },
+    { k:'puente',  t:'Puente quezito.net', i:'<path d="M3 17c3-6 15-6 18 0 M6 17v-4 M12 17v-6 M18 17v-4"/>' },
+    { k:'registro',t:'Registro links.json', i:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6 M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>' },
+    { k:'cliente', t:'Sitio del cliente', i:'<path d="M4 10l8-6 8 6v10H4z M10 20v-6h4v6"/>' }
+  ];
+
+  let data = null, cur = null, stage = -1, tapTimer = null;
+
+  function setStage(n, sub, note) {
+    stage = n;
+    $('#route').innerHTML = STEPS.map((s, i) =>
+      '<li class="' + (i < n ? 'past' : i === n ? 'now' : '') + '"><div class="st">' + ico(s.i) + '</div><div class="tx"><b>' + s.t + '</b><small>' + (sub[i] || '') + '</small></div></li>').join('');
+    if (note) $('#note').innerHTML = '<b>' + esc(note[0]) + '</b>' + note[1];
+  }
+
+  function subs(d, c) {
+    const chip = CHIP_HOST + '/t/?id=' + d.id;
+    return [
+      esc(c.nombre) + ' · ' + esc(d.etiqueta),
+      '<code>' + esc(chip) + '</code>',
+      d.modo === 'menu' ? 'Modo menú: muestra las opciones del local' : 'Modo directo: pantalla breve y salto automático',
+      d.activo ? 'ID <code>' + esc(d.id) + '</code> encontrado y activo' : 'ID <code>' + esc(d.id) + '</code> desactivado',
+      d.activo ? esc(c.dominio) + ' <span style="opacity:.7">(ficticio)</span>' : 'No se llega: el puente corta aquí'
+    ];
+  }
+
+  function setUrl(txt) {
+    const u = $('#url'); u.textContent = txt; u.classList.add('flash'); setTimeout(() => u.classList.remove('flash'), 400);
+  }
+
+  function renderStands() {
+    $('#stands').innerHTML = data.dispositivos.map((d, i) => {
+      const c = data.clientes[d.cliente];
+      const ini = c.nombre.split(/\s+/).filter(w => /\w/.test(w)).map(w => w[0]).slice(0, 2).join('');
+      return '<button class="stand" data-i="' + i + '"><span class="dot" style="background:' + esc(c.color) + '">' + esc(ini) + '</span>' +
+        '<span><b>' + esc(c.nombre) + '</b><small>' + esc(d.etiqueta) + '</small></span>' +
+        '<span class="mode">' + (d.activo ? (d.modo === 'menu' ? 'menú' : 'directo') : 'inactivo') + '</span></button>';
+    }).join('');
+  }
+
+  function choose(i) {
+    cur = data.dispositivos[i];
+    document.querySelectorAll('.stand').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+    reset();
+    $('#tap').disabled = false;
+    const c = data.clientes[cur.cliente];
+    setStage(0, subs(cur, c), ['Stand elegido: ' + c.nombre, 'Presiona <b>Acercar teléfono</b> para simular el toque.']);
+  }
+
+  function reset() {
+    clearTimeout(tapTimer);
+    $('#view').removeAttribute('src');
+    $('#idle').style.display = '';
+    $('#phone').classList.remove('tap');
+    $('#back').disabled = true;
+    setUrl('Pantalla bloqueada');
+  }
+
+  function tap() {
+    if (!cur) return;
+    reset();
+    const c = data.clientes[cur.cliente];
+    $('#phone').classList.add('tap');
+    setStage(1, subs(cur, c), ['El teléfono lee el chip', 'El chip no sabe nada del negocio: solo guarda <code>' + CHIP_HOST + '/t/?id=' + esc(cur.id) + '</code>. Esa dirección no cambia nunca.']);
+    setUrl(CHIP_HOST + '/t/?id=' + cur.id);
+    tapTimer = setTimeout(() => {
+      $('#idle').style.display = 'none';
+      $('#view').src = 't/?id=' + encodeURIComponent(cur.id);
+    }, 900);
+  }
+
+  function onLoad() {
+    let loc;
+    try { loc = $('#view').contentWindow.location; } catch (e) { return; }
+    if (!loc || loc.href === 'about:blank' || !cur) return;
+    const c = data.clientes[cur.cliente];
+    const s = subs(cur, c);
+    $('#back').disabled = false;
+    if (/\/t\/$/.test(loc.pathname)) {
+      setUrl(CHIP_HOST + '/t/?id=' + cur.id);
+      if (!cur.activo) {
+        setStage(3, s, ['El puente bloquea el acceso', 'El stand existe pero está desactivado (por ejemplo, el cliente dejó de pagar). Se muestra un aviso y no se llega al negocio. Reactivarlo es cambiar <code>activo</code> a <code>true</code>.']);
+      } else if (cur.modo === 'menu') {
+        setStage(3, s, ['El puente muestra el menú del local', 'Consultó el registro y, como este stand está en modo menú, presenta la ficha del negocio con sus opciones, firmada por quezito.net. Toca una opción dentro del teléfono.']);
+      } else {
+        setStage(3, s, ['El puente consulta el registro y redirige', 'Busca el ID en <code>links.json</code>, muestra la marca quezito.net un instante y salta al destino. Cambiar el destino es editar una línea del registro.']);
+      }
+    } else if (/\/clientes\/$/.test(loc.pathname)) {
+      const q = new URLSearchParams(loc.search);
+      const v = q.get('v') || '';
+      const path = { resena:'/resena', carta:'/carta' + (q.get('mesa') ? '?mesa=' + q.get('mesa') : ''), agenda:'/reservar', externo:'/' + (q.get('a') || '').toLowerCase() }[v] || '/';
+      const cc = data.clientes[q.get('c')] || c;
+      setUrl(cc.dominio + path);
+      setStage(4, s, ['Llegada al sitio del cliente', 'El usuario ya está en <b>' + esc(cc.dominio) + '</b> (ficticio). Todo lo anterior ocurrió en menos de dos segundos y sin instalar nada.']);
+    }
+  }
+
+  $('#stands').addEventListener('click', e => {
+    const b = e.target.closest('.stand'); if (!b) return;
+    choose(+b.dataset.i);
+    if (window.innerWidth <= 680) $('#phone').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#tap').addEventListener('click', tap);
+  $('#back').addEventListener('click', () => { try { $('#view').contentWindow.history.back(); } catch (e) {} });
+  $('#view').addEventListener('load', onLoad);
+
+  setStage(-1, [], null);
+  fetch('data/links.json', { cache:'no-store' }).then(r => r.json()).then(d => { data = d; renderStands(); choose(0); })
+    .catch(() => { $('#stands').innerHTML = '<p class="label">No se pudo cargar data/links.json. Abre la demo desde GitHub Pages.</p>'; });
+}
+</script>
+</body>
+</html>

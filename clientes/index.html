@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sitio del cliente (demo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+  :root { --c:#444; --bg:#faf8f5; --fg:#1d1b19; --mut:#77706a; --line:#e7e1da; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 Figtree, system-ui, sans-serif; min-height:100vh; padding-bottom:56px; }
+  header { background:var(--c); color:#fff; padding:28px 20px 24px; }
+  header .in { max-width:520px; margin:0 auto; }
+  header h1 { font-family:Fraunces, Georgia, serif; font-weight:600; font-size:1.9rem; margin:0; line-height:1.1; }
+  header p { margin:4px 0 0; opacity:.85; }
+  main { max-width:520px; margin:0 auto; padding:20px; }
+  h2 { font-size:1.15rem; margin:4px 0 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; }
+  .sim { font-size:.85rem; color:var(--mut); background:#f1ede8; border-radius:10px; padding:10px 12px; margin-bottom:16px; }
+  .stars { display:flex; gap:6px; margin:6px 0 14px; }
+  .stars button { background:none; border:0; padding:4px; cursor:pointer; color:#d4ccc3; }
+  .stars button.on { color:var(--c); }
+  .stars svg { width:36px; height:36px; }
+  textarea, input, select { width:100%; font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--fg); }
+  textarea { min-height:96px; resize:vertical; }
+  label { display:block; font-weight:600; font-size:.9rem; margin:14px 0 6px; }
+  .go { width:100%; min-height:50px; margin-top:16px; border:0; border-radius:12px; background:var(--c); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .go:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; justify-content:space-between; gap:14px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .row b { display:block; }
+  .row small { color:var(--mut); }
+  .price { white-space:nowrap; font-weight:700; }
+  .mesa { display:inline-block; background:var(--c); color:#fff; border-radius:99px; padding:4px 12px; font-weight:700; font-size:.85rem; margin-bottom:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { min-height:44px; padding:8px 14px; border-radius:12px; border:1px solid var(--line); background:#fff; font:inherit; cursor:pointer; color:var(--fg); }
+  .chip.on { background:var(--c); color:#fff; border-color:var(--c); }
+  .chip:disabled { opacity:.35; text-decoration:line-through; cursor:not-allowed; }
+  .done { text-align:center; padding:30px 10px; }
+  .done .ok { width:64px; height:64px; border-radius:50%; background:var(--c); color:#fff; display:grid; place-items:center; margin:0 auto 14px; }
+  .toast { position:fixed; left:50%; bottom:70px; transform:translateX(-50%); background:#1d1b19; color:#fff; padding:10px 16px; border-radius:10px; font-size:.9rem; opacity:0; transition:opacity .25s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:#1d1b19; color:#cfc8c0; font-size:.78rem; text-align:center; padding:9px; }
+</style>
+</head>
+<body>
+<header><div class="in"><h1 id="name"></h1><p id="giro"></p></div></header>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+<footer>Sitio ficticio de demostración · no es un negocio real</footer>
+<script>
+{
+  const CLIENTES = {
+    'cafe-alero':   { nombre:'Café Alero', giro:'Cafetería de especialidad · Ñuñoa', color:'#8a5a3b',
+      carta:[['Café','Espresso','',2200],['Café','Cortado','',2600],['Café','Flat white','Doble ristretto y leche texturizada',3400],['Pastelería','Croissant de mantequilla','',2500],['Pastelería','Kuchen de frambuesa','',3200]] },
+    'fogon-sur':    { nombre:'Fogón Sur', giro:'Restorán y parrilla · La Florida', color:'#b3401f',
+      carta:[['Entradas','Empanada de pino','Horno de barro',3200],['Entradas','Provoleta','Orégano y ají de color',6900],['Parrilla','Lomo vetado 300 g','Con papas rústicas',15900],['Parrilla','Costillar de cerdo','Glaseado de merkén',13900],['Parrilla','Parrillada para dos','Lomo, longaniza, pollo y prieta',29900],['Postres','Leche asada','',3900],['Bebidas','Limonada menta jengibre','',3500]] },
+    'navaja-peine': { nombre:'Navaja & Peine', giro:'Peluquería y barbería · Providencia', color:'#2d4f6b',
+      servicios:[['Corte de pelo','30 min',12000],['Corte + barba','45 min',17000],['Perfilado de barba','20 min',8000],['Color','90 min',35000]] }
+  };
+
+  const q = new URLSearchParams(location.search);
+  const c = CLIENTES[q.get('c')] || CLIENTES['cafe-alero'];
+  const v = q.get('v') || 'resena';
+  const $ = s => document.querySelector(s);
+  const clp = n => '$' + n.toLocaleString('es-CL');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+  const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2200); };
+  const check = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>';
+
+  document.documentElement.style.setProperty('--c', c.color);
+  $('#name').textContent = c.nombre;
+  $('#giro').textContent = c.giro;
+  document.title = c.nombre;
+  const main = $('#main');
+
+  const views = {
+    resena() {
+      const star = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+      main.innerHTML = '<div class="sim">Simulación: en producción este paso abre la ventana oficial de reseñas de Google del negocio.</div>' +
+        '<div class="card"><h2>¿Cómo fue tu visita?</h2><div class="stars" id="st">' +
+        [1,2,3,4,5].map(n => '<button data-n="' + n + '" aria-label="' + n + ' estrellas">' + star + '</button>').join('') + '</div>' +
+        '<label for="cm">Cuéntanos más (opcional)</label><textarea id="cm" placeholder="Lo que más te gustó…"></textarea>' +
+        '<button class="go" id="pub" disabled>Publicar reseña</button></div>';
+      let rating = 0;
+      $('#st').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        rating = +b.dataset.n;
+        document.querySelectorAll('#st button').forEach(x => x.classList.toggle('on', +x.dataset.n <= rating));
+        $('#pub').disabled = false;
+      });
+      $('#pub').addEventListener('click', () => {
+        main.innerHTML = '<div class="card done"><div class="ok">' + check + '</div><h2>Gracias por tu reseña</h2><p style="color:var(--mut)">' +
+          rating + ' de 5 estrellas para ' + esc(c.nombre) + '. (Simulado: no se publicó nada.)</p></div>';
+      });
+    },
+    carta() {
+      const items = c.carta || CLIENTES['fogon-sur'].carta;
+      const mesa = q.get('mesa');
+      const groups = {};
+      items.forEach(([g, n, d, p]) => (groups[g] = groups[g] || []).push([n, d, p]));
+      main.innerHTML = (mesa ? '<div class="mesa">Mesa ' + esc(mesa) + '</div>' : '') +
+        Object.entries(groups).map(([g, rows]) => '<div class="card"><h2>' + esc(g) + '</h2>' +
+          rows.map(([n, d, p]) => '<div class="row"><div><b>' + esc(n) + '</b>' + (d ? '<small>' + esc(d) + '</small>' : '') + '</div><div class="price">' + clp(p) + '</div></div>').join('') + '</div>').join('') +
+        (mesa ? '<button class="go" id="call">Llamar al garzón a la mesa ' + esc(mesa) + '</button>' : '');
+      if (mesa) $('#call').addEventListener('click', () => toast('Aviso enviado: mesa ' + mesa + ' (simulado)'));
+    },
+    agenda() {
+      const sv = c.servicios || CLIENTES['navaja-peine'].servicios;
+      const days = [...Array(5)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i + 1); return d; });
+      const fmt = d => d.toLocaleDateString('es-CL', { weekday:'short', day:'numeric' });
+      const hours = ['10:00','11:00','12:00','15:00','16:00','17:00','18:00'];
+      const sel = { s:null, d:null, h:null };
+      main.innerHTML = '<div class="card"><h2>Agenda tu hora</h2>' +
+        '<label>Servicio</label><div class="chips" id="s">' + sv.map(([n, t, p], i) => '<button class="chip" data-i="' + i + '">' + esc(n) + ' · ' + clp(p) + '</button>').join('') + '</div>' +
+        '<label>Día</label><div class="chips" id="d">' + days.map((d, i) => '<button class="chip" data-i="' + i + '">' + fmt(d) + '</button>').join('') + '</div>' +
+        '<label>Hora</label><div class="chips" id="h">' + hours.map((h, i) => '<button class="chip" data-i="' + i + '"' + (i % 3 === 1 ? ' disabled' : '') + '>' + h + '</button>').join('') + '</div>' +
+        '<label for="nm">Tu nombre</label><input id="nm" autocomplete="name">' +
+        '<button class="go" id="ok" disabled>Confirmar hora</button></div>';
+      const ready = () => { $('#ok').disabled = !(sel.s !== null && sel.d !== null && sel.h !== null && $('#nm').value.trim()); };
+      ['s','d','h'].forEach(k => $('#' + k).addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b || b.disabled) return;
+        sel[k] = +b.dataset.i;
+        $('#' + k).querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+        ready();
+      }));
+      $('#nm').addEventListener('input', ready);
+      $('#ok').addEventListener('click', () => {
+        const nm = $('#nm').value.trim();
+        main.innerHTML = '<div class="card done"><div class="ok">' + check + '</div><h2>Listo, ' + esc(nm) + '</h2><p style="color:var(--mut)">' +
+          esc(sv[sel.s][0]) + ', ' + fmt(days[sel.d]) + ' a las ' + hours[sel.h] + '.<br>(Simulado: no se agendó nada.)</p></div>';
+      });
+    },
+    externo() {
+      const a = q.get('a') || 'la app';
+      main.innerHTML = '<div class="card done"><h2>Aquí se abriría ' + esc(a) + '</h2><p style="color:var(--mut)">En producción este botón lleva al ' + esc(a) + ' real de ' + esc(c.nombre) + '.</p></div>';
+    }
+  };
+  (views[v] || views.resena)();
+}
+</script>
+</body>
+</html>

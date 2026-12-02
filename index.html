@@ -87,6 +87,7 @@
     <button class="on" data-tab="plan">Plan</button>
     <button data-tab="sim">Simulador</button>
     <button data-tab="ref">Referencia técnica</button>
+    <a href="demo.html" style="font-size:.92rem;padding:8px 14px;border-radius:99px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600">Ver demo del recorrido</a>
   </nav>
 
   <!-- PLAN -->
@@ -119,10 +120,12 @@
 <pre>{
   "id": "DEMO-MESA-04",     // único, en mayúsculas, nunca se reutiliza
   "tipo": "stand",          // stand | tarjeta | sticker
-  "rubro": "carta",         // resenas | carta | agenda | contacto
-  "cliente": "Restorán Demo",
+  "rubro": "carta",         // resenas | carta | agenda | contacto | menu
+  "modo": "directo",        // directo = salta al destino | menu = ficha con opciones
+  "cliente": "fogon-sur",   // clave en "clientes" (nombre, giro, dominio, color)
   "etiqueta": "Mesa 4",
-  "destino": "https://…",   // lo único que cambia con el tiempo
+  "destino": "https://…",   // modo directo: lo único que cambia con el tiempo
+  "acciones": [ … ],        // modo menú: botones de la ficha
   "activo": true            // false = muestra aviso en vez de redirigir
 }</pre>
       <h4 style="margin:18px 0 6px;font-size:.85rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em">Convención de IDs</h4>
@@ -269,11 +272,10 @@ function updateProgress() {
 }
 
 // ---------- Simulador ----------
-const FALLBACK = { dispositivos: [
-  { id:'DEMO-RES-01', tipo:'stand', rubro:'resenas', cliente:'Cafetería Demo', etiqueta:'Mesón de caja', destino:'https://search.google.com/local/writereview?placeid=REEMPLAZAR_PLACE_ID', activo:true },
-  { id:'DEMO-MESA-04', tipo:'stand', rubro:'carta', cliente:'Restorán Demo', etiqueta:'Mesa 4', destino:'https://example.com/carta?mesa=4', activo:true }
+const FALLBACK = { clientes: { 'cafe-alero': { nombre:'Café Alero' } }, dispositivos: [
+  { id:'ALERO-RES-01', tipo:'stand', rubro:'resenas', modo:'directo', cliente:'cafe-alero', etiqueta:'Mesón de caja', activo:true }
 ]};
-const RUBRO = { resenas:'Reseñas Google', carta:'Carta por mesa', agenda:'Agenda', contacto:'Contacto' };
+const RUBRO = { resenas:'Reseñas Google', carta:'Carta por mesa', agenda:'Agenda', contacto:'Contacto', menu:'Menú' };
 
 async function renderSim() {
   let data;
@@ -286,11 +288,11 @@ async function renderSim() {
     if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize:4, margin:0, scalable:true }); }
     return '<div class="dev' + (d.activo ? '' : ' off') + '">' +
       '<h3>' + d.id + '<span class="tag">' + (d.activo ? (RUBRO[d.rubro] || d.rubro) : 'inactivo') + '</span></h3>' +
-      '<div class="meta">' + d.cliente + ' · ' + d.etiqueta + ' · ' + d.tipo + '</div>' +
+      '<div class="meta">' + ((data.clientes || {})[d.cliente] || {}).nombre + ' · ' + d.etiqueta + ' · modo ' + (d.modo || 'directo') + '</div>' +
       (svg ? '<div class="qr">' + svg + '</div>' : '') +
       '<div class="meta">Chip: <code>' + url + '</code></div>' +
       '<div class="actions"><a class="pri" target="_blank" rel="noopener" href="' + url + '">Simular toque</a>' +
-      '<a target="_blank" rel="noopener" href="' + url + '&debug">Ver destino</a></div></div>';
+      '<a target="_blank" rel="noopener" href="' + url + '&debug">Ver registro</a></div></div>';
   }).join('');
 }
 

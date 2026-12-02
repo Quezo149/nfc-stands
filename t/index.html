@@ -4,64 +4,132 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Redirigiendo…</title>
+<title>quezito.net</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: light dark; --bg:#f6f6f4; --fg:#1b1b1b; --mut:#6b6b6b; --card:#fff; --line:#e3e3e0; --acc:#2f6f5e; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141515; --fg:#ececec; --mut:#9a9a9a; --card:#1d1f1f; --line:#2c2f2f; --acc:#6cc0a6; } }
-  * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg);
-         font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding:24px; }
-  .box { max-width:420px; width:100%; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:28px; text-align:center; }
-  h1 { font-size:1.15rem; margin:0 0 8px; }
-  p { color:var(--mut); margin:0 0 16px; }
-  a.btn { display:inline-block; background:var(--acc); color:#fff; text-decoration:none; padding:10px 18px; border-radius:10px; font-weight:600; }
-  pre { text-align:left; font-size:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; }
-  .spin { width:28px; height:28px; border:3px solid var(--line); border-top-color:var(--acc); border-radius:50%; margin:0 auto 16px; animation:s 0.8s linear infinite; }
-  @keyframes s { to { transform:rotate(360deg); } }
+  :root { --bg:#0f1312; --card:#171d1b; --line:#26302d; --fg:#eef2f0; --mut:#93a19c; --acc:#6cc0a6; --brand:#2f6f5e; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:radial-gradient(120% 80% at 50% 0%, #1a2522 0%, var(--bg) 60%); color:var(--fg);
+         font:16px/1.5 Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display:grid; place-items:center; padding:24px; }
+  .mark { font-weight:800; letter-spacing:-.02em; font-size:1.05rem; }
+  .mark b { color:var(--acc); }
+
+  /* Splash (modo directo) */
+  .splash { text-align:center; animation:in .4s ease-out; }
+  .ring { width:64px; height:64px; margin:0 auto 22px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--acc); animation:spin .8s linear infinite; }
+  .splash h1 { font-size:1.35rem; margin:0 0 6px; }
+  .splash p { color:var(--mut); margin:0 0 28px; }
+  .bar { width:180px; height:3px; background:var(--line); border-radius:9px; overflow:hidden; margin:0 auto 28px; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); animation:fill var(--t) linear forwards; }
+
+  /* Tarjeta (modo menú) */
+  .card { width:100%; max-width:380px; background:linear-gradient(180deg, #1b2321, var(--card)); border:1px solid var(--line);
+          border-radius:20px; padding:30px 24px 22px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.45); animation:in .4s ease-out; }
+  .logo { width:72px; height:72px; border-radius:50%; margin:0 auto 14px; display:grid; place-items:center; font-weight:800; font-size:1.6rem; color:#fff; }
+  .card h1 { font-size:1.45rem; margin:0; line-height:1.15; }
+  .card .giro { color:var(--mut); margin:4px 0 22px; }
+  .btn { display:flex; align-items:center; gap:14px; width:100%; min-height:52px; padding:12px 16px; margin-bottom:10px; border-radius:14px;
+         background:#0f1413; border:1px solid var(--line); color:var(--fg); text-decoration:none; font:inherit; font-weight:600; cursor:pointer; text-align:left; }
+  .btn:hover { border-color:var(--acc); }
+  .btn.pri { background:var(--brand); border-color:var(--brand); }
+  .btn svg { width:22px; height:22px; flex:none; }
+  .btn span { flex:1; }
+  .btn .chev { opacity:.5; }
+  .powered { margin-top:16px; font-size:.82rem; color:var(--mut); }
+  .powered a { color:var(--acc); text-decoration:none; font-weight:600; }
+
+  .msg { text-align:center; max-width:340px; }
+  .msg h1 { font-size:1.2rem; margin:0 0 8px; }
+  .msg p { color:var(--mut); margin:0 0 24px; }
+  pre { text-align:left; font-size:12px; background:#0b0f0e; border:1px solid var(--line); border-radius:10px; padding:12px; overflow:auto; color:var(--mut); max-width:360px; }
+
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes fill { to { width:100%; } }
+  @keyframes in { from { opacity:0; transform:translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration:.01s !important; } }
 </style>
 </head>
 <body>
-<div class="box" id="box">
-  <div class="spin"></div>
-  <h1>Abriendo…</h1>
-  <p>Un momento, te estamos llevando al destino.</p>
-</div>
+<main id="app"><div class="splash"><div class="ring"></div></div></main>
 <script>
-(async function () {
-  const box = document.getElementById('box');
+{
+  const app = document.getElementById('app');
+  const ROOT = new URL('../', location.href);
   const params = new URLSearchParams(location.search);
   const id = (params.get('id') || '').trim().toUpperCase();
   const debug = params.has('debug');
+  const SPLASH_MS = params.has('fast') ? 0 : 1600;
 
-  function show(title, msg, extra) {
-    box.innerHTML = '<h1>' + title + '</h1><p>' + msg + '</p>' + (extra || '');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const abs = u => new URL(u, ROOT).href;
+  const MARK = '<div class="mark">quezito<b>.net</b></div>';
+
+  const ICONS = {
+    resena: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    carta: '<path d="M5 3h11l3 3v15H5z M8 9h8 M8 13h8 M8 17h5"/>',
+    agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16 M9 3v4 M15 3v4"/>',
+    instagram: '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.5"/><circle cx="17" cy="7" r=".6"/>',
+    whatsapp: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/>',
+    contacto: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16c.8-1.6 2-2.4 3.5-2.4s2.7.8 3.5 2.4 M14 10h4 M14 13h4"/>',
+    web: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17 M12 3.5c2.5 2.5 2.5 14.5 0 17 M12 3.5c-2.5 2.5-2.5 14.5 0 17"/>',
+    email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    menu: '<path d="M4 7h16 M4 12h16 M4 17h16"/>'
+  };
+  const icon = t => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[t] || ICONS.web) + '</svg>';
+
+  function message(title, text, extra) {
+    app.innerHTML = '<div class="msg">' + MARK + '<h1 style="margin-top:22px">' + esc(title) + '</h1><p>' + esc(text) + '</p>' + (extra || '') + '</div>';
   }
 
-  if (!id) { show('Enlace incompleto', 'Este chip o código no trae un identificador.'); return; }
-
-  let data;
-  try {
-    const res = await fetch('../data/links.json', { cache: 'no-store' });
-    data = await res.json();
-  } catch (e) {
-    show('Sin conexión', 'No pudimos cargar el destino. Revisa tu conexión e inténtalo de nuevo.');
-    return;
+  function vcard(c) {
+    const v = ['BEGIN:VCARD','VERSION:3.0','FN:' + c.nombre,'TITLE:' + c.giro,'URL:https://' + c.dominio,'EMAIL:felipe.quezadar@proton.me','END:VCARD'].join('\n');
+    return 'data:text/vcard;charset=utf-8,' + encodeURIComponent(v);
   }
 
-  const d = (data.dispositivos || []).find(x => x.id.toUpperCase() === id);
-
-  if (debug) {
-    show('Modo prueba: ' + id, d ? 'Dispositivo encontrado. No se redirige en modo prueba.' : 'ID no registrado.',
-      '<pre>' + JSON.stringify(d || null, null, 2) + '</pre>' +
-      (d && d.activo ? '<a class="btn" href="' + d.destino + '">Ir al destino</a>' : ''));
-    return;
+  function renderMenu(d, c) {
+    const initials = c.nombre.split(/\s+/).filter(w => /\w/.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    const btns = (d.acciones || []).map((a, i) => {
+      const href = a.url === 'vcf' ? vcard(c) : abs(a.url);
+      const ext = /^https?:/.test(a.url) && !a.url.startsWith(ROOT.origin);
+      const dl = a.url === 'vcf' ? ' download="' + esc(d.cliente) + '.vcf"' : '';
+      return '<a class="btn' + (i === 0 ? ' pri' : '') + '" href="' + esc(href) + '"' + dl + (ext ? ' target="_blank" rel="noopener"' : '') + '>' +
+             icon(a.tipo) + '<span>' + esc(a.texto) + '</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></a>';
+    }).join('');
+    app.innerHTML = '<div class="card">' +
+      '<div class="logo" style="background:' + esc(c.color) + '">' + esc(initials) + '</div>' +
+      '<h1>' + esc(c.nombre) + '</h1><div class="giro">' + esc(c.giro) + '</div>' + btns +
+      '<div class="powered">Powered by <a href="https://quezito.net" target="_blank" rel="noopener">quezito.net</a></div></div>';
+    document.title = c.nombre + ' · quezito.net';
   }
 
-  if (!d) { show('Código no reconocido', 'Este chip todavía no está asociado a ningún destino.'); return; }
-  if (!d.activo) { show('Servicio no disponible', 'Este punto de contacto está temporalmente desactivado.'); return; }
+  function renderSplash(d, c) {
+    app.innerHTML = '<div class="splash" style="--t:' + SPLASH_MS + 'ms"><div class="ring"></div>' +
+      '<h1>Conectando con ' + esc(c.nombre) + '</h1><p>' + esc(d.etiqueta) + '</p><div class="bar"><i></i></div>' + MARK + '</div>';
+    setTimeout(() => location.replace(abs(d.destino)), SPLASH_MS);
+  }
 
-  location.replace(d.destino);
-})();
+  (async () => {
+    if (!id) { message('Enlace incompleto', 'Este chip o código no trae un identificador.'); return; }
+    let data;
+    try { data = await (await fetch(abs('data/links.json'), { cache:'no-store' })).json(); }
+    catch (e) { message('Sin conexión', 'No pudimos cargar el destino. Revisa tu conexión e inténtalo de nuevo.'); return; }
+
+    const d = (data.dispositivos || []).find(x => x.id.toUpperCase() === id);
+    const c = d && data.clientes[d.cliente];
+
+    if (debug) {
+      message('Modo prueba: ' + id, d ? 'Dispositivo encontrado. No se redirige en modo prueba.' : 'ID no registrado.',
+        '<pre>' + esc(JSON.stringify(d ? { ...d, cliente: c } : null, null, 2)) + '</pre>');
+      return;
+    }
+    if (!d || !c) { message('Código no reconocido', 'Este chip todavía no está asociado a ningún negocio.'); return; }
+    if (!d.activo) { message('Servicio no disponible', 'Este punto de contacto de ' + c.nombre + ' está temporalmente desactivado.'); return; }
+
+    if (d.modo === 'menu') renderMenu(d, c); else renderSplash(d, c);
+  })();
+}
 </script>
 </body>
 </html>

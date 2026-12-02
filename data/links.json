@@ -1,50 +1,55 @@
 {
   "actualizado": "2026-12-02",
+  "nota": "Clientes y dominios ficticios, solo para demostración.",
+  "clientes": {
+    "cafe-alero": { "nombre": "Café Alero", "giro": "Cafetería de especialidad", "dominio": "cafealero.cl", "color": "#8a5a3b" },
+    "fogon-sur": { "nombre": "Fogón Sur", "giro": "Restorán y parrilla", "dominio": "fogonsur.cl", "color": "#b3401f" },
+    "navaja-peine": { "nombre": "Navaja & Peine", "giro": "Peluquería y barbería", "dominio": "navajaypeine.cl", "color": "#2d4f6b" },
+    "felipe": { "nombre": "Felipe Quezada", "giro": "Soporte técnico y automatización", "dominio": "quezito.net", "color": "#2f6f5e" }
+  },
   "dispositivos": [
     {
-      "id": "DEMO-RES-01",
-      "tipo": "stand",
-      "rubro": "resenas",
-      "cliente": "Cafetería Demo",
-      "etiqueta": "Mesón de caja",
-      "destino": "https://search.google.com/local/writereview?placeid=REEMPLAZAR_PLACE_ID",
-      "activo": true
+      "id": "ALERO-RES-01", "tipo": "stand", "rubro": "resenas", "modo": "directo", "activo": true,
+      "cliente": "cafe-alero", "etiqueta": "Mesón de caja",
+      "destino": "clientes/?c=cafe-alero&v=resena"
     },
     {
-      "id": "DEMO-MESA-04",
-      "tipo": "stand",
-      "rubro": "carta",
-      "cliente": "Restorán Demo",
-      "etiqueta": "Mesa 4",
-      "destino": "https://example.com/carta?mesa=4",
-      "activo": true
+      "id": "FOGON-MESA-04", "tipo": "stand", "rubro": "carta", "modo": "directo", "activo": true,
+      "cliente": "fogon-sur", "etiqueta": "Mesa 4",
+      "destino": "clientes/?c=fogon-sur&v=carta&mesa=4"
     },
     {
-      "id": "DEMO-PEL-01",
-      "tipo": "stand",
-      "rubro": "agenda",
-      "cliente": "Peluquería Demo",
-      "etiqueta": "Recepción",
-      "destino": "https://example.com/agenda",
-      "activo": true
+      "id": "FOGON-CAJA-01", "tipo": "stand", "rubro": "menu", "modo": "menu", "activo": true,
+      "cliente": "fogon-sur", "etiqueta": "Salida",
+      "acciones": [
+        { "tipo": "carta", "texto": "Ver la carta", "url": "clientes/?c=fogon-sur&v=carta" },
+        { "tipo": "resena", "texto": "Dejar reseña en Google", "url": "clientes/?c=fogon-sur&v=resena" },
+        { "tipo": "instagram", "texto": "Síguenos en Instagram", "url": "clientes/?c=fogon-sur&v=externo&a=Instagram" }
+      ]
     },
     {
-      "id": "FQ-CARD-01",
-      "tipo": "tarjeta",
-      "rubro": "contacto",
-      "cliente": "Felipe Quezada",
-      "etiqueta": "Tarjeta personal",
-      "destino": "https://quezito.net",
-      "activo": true
+      "id": "NAVAJA-REC-01", "tipo": "stand", "rubro": "menu", "modo": "menu", "activo": true,
+      "cliente": "navaja-peine", "etiqueta": "Recepción",
+      "acciones": [
+        { "tipo": "agenda", "texto": "Agendar hora", "url": "clientes/?c=navaja-peine&v=agenda" },
+        { "tipo": "whatsapp", "texto": "Escríbenos por WhatsApp", "url": "clientes/?c=navaja-peine&v=externo&a=WhatsApp" },
+        { "tipo": "resena", "texto": "Dejar reseña en Google", "url": "clientes/?c=navaja-peine&v=resena" }
+      ]
     },
     {
-      "id": "DEMO-OFF-01",
-      "tipo": "stand",
-      "rubro": "resenas",
-      "cliente": "Cliente dado de baja",
-      "etiqueta": "Prueba de chip inactivo",
-      "destino": "https://example.com",
-      "activo": false
+      "id": "FQ-CARD-01", "tipo": "tarjeta", "rubro": "contacto", "modo": "menu", "activo": true,
+      "cliente": "felipe", "etiqueta": "Tarjeta personal",
+      "acciones": [
+        { "tipo": "contacto", "texto": "Guardar contacto", "url": "vcf" },
+        { "tipo": "web", "texto": "Ver portafolio", "url": "https://quezito.net" },
+        { "tipo": "instagram", "texto": "Instagram", "url": "https://www.instagram.com/quezito.net_149/" },
+        { "tipo": "email", "texto": "felipe.quezadar@proton.me", "url": "mailto:felipe.quezadar@proton.me" }
+      ]
+    },
+    {
+      "id": "ALERO-RES-09", "tipo": "stand", "rubro": "resenas", "modo": "directo", "activo": false,
+      "cliente": "cafe-alero", "etiqueta": "Stand dado de baja",
+      "destino": "clientes/?c=cafe-alero&v=resena"
     }
   ]
 }
