@@ -9,7 +9,8 @@
     "deploy": "wrangler deploy",
     "db:migrar": "wrangler d1 migrations apply nfc-contador --remote",
     "db:migrar-local": "wrangler d1 migrations apply nfc-contador --local",
-    "db:vaciar": "wrangler d1 execute nfc-contador --remote --file sql/vaciar-visitas.sql"
+    "db:vaciar": "wrangler d1 execute nfc-contador --remote --file sql/vaciar-visitas.sql",
+    "qr": "node scripts/generar-qr.cjs && rsvg-convert -w 1200 -h 1200 qr/pasarela-qr.svg -o qr/pasarela-qr.png"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"

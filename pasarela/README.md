@@ -22,6 +22,8 @@ de `workers.dev` sigue activo como respaldo).
 | `public/fuentes/` | Figtree vendorizada (licencia OFL en `OFL.txt`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
 | `sql/` | Consultas de mantenimiento (vaciar el contador) |
+| `scripts/generar-qr.cjs` | Genera el QR de la pasarela con `vendor/qrcode.js` |
+| `qr/` | QR listo para imprimir: `pasarela-qr.svg` (vectorial) y `pasarela-qr.png` (1200 px) |
 
 ## Comandos
 
@@ -33,6 +35,7 @@ npm run db:migrar         # aplica migraciones pendientes en la base remota
 npm run dev               # servidor local (usa una base D1 local)
 npm run db:migrar-local   # aplica migraciones en la base local
 npm run db:vaciar         # deja el contador remoto en cero (borra todas las visitas)
+npm run qr                # regenera el QR (SVG y PNG; el PNG requiere rsvg-convert)
 ```
 
 `package.json` autoriza (`allowScripts`) los scripts de instalación de `workerd` y `esbuild`,
@@ -45,6 +48,12 @@ que `wrangler dev` necesita para correr en local.
 | NFC | `/t/?s=n` | `/destino/?s=n` |
 | QR | `/t/?s=q` | `/destino/?s=q` |
 | Enlace | `/t/` | `/destino/` |
+
+El QR apunta a `https://nfc.quezito.net/t/?s=q` (versión 3, corrección Q, 29 × 29 módulos más
+4 de margen). Para imprimir, conviene que mida al menos 3 × 3 cm y que conserve el margen blanco.
+
+Al grabar una tarjeta, escribir la URL a mano. Copiarla de la barra del navegador deja
+`/destino/?s=n`, que se salta la pasarela y no cuenta la visita.
 
 Un valor de `s` desconocido se cuenta como enlace. Si el mismo navegador vuelve a pasar por
 la pasarela antes de 10 segundos (por ejemplo, una doble lectura del chip), no se cuenta;
@@ -71,3 +80,4 @@ Avance según el plan del prototipo:
 3. Pasarela y destino: `/t/` y `/destino/`, con el filtro de 10 segundos.
 4. Página del contador: `/contador/`, se actualiza sola cada 3 s (se pausa con la pestaña oculta).
 5. Subdominio: `nfc.quezito.net` asociado al Worker como dominio personalizado, con HTTPS.
+6. Tarjeta, QR y enlace: tarjeta grabada con `/t/?s=n` y probada desde el S22; QR generado en `qr/`.
