@@ -1,0 +1,16 @@
+{
+  "name": "nfc-pasarela",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pasarela con contador de visitas (NFC, QR, enlace) en Cloudflare Workers + D1",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrar": "wrangler d1 migrations apply nfc-contador --remote",
+    "db:migrar-local": "wrangler d1 migrations apply nfc-contador --local"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}
