@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Llegaste · Pasarela quezito.net</title>
+<link rel="preload" href="/fuentes/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<style>
+  h1 { margin: 0; font-size: 1.9rem; line-height: 1.15; letter-spacing: -.02em; }
+  h1 strong { color: var(--acento); }
+  .detalle { margin: 8px 0 0; color: var(--suave); }
+
+  .estado {
+    display: flex; gap: 10px; align-items: flex-start;
+    margin: 22px 0 0; padding: 12px 14px; border-radius: 12px;
+    background: var(--acento-fondo); color: var(--texto); font-weight: 600;
+  }
+  .estado::before {
+    content: ''; flex: none; width: 10px; height: 10px; margin-top: 7px;
+    border-radius: 50%; background: var(--acento);
+  }
+  .estado.alerta { background: var(--aviso-fondo); }
+  .estado.alerta::before { background: var(--aviso); }
+  .estado small { display: block; font-weight: 400; color: var(--suave); }
+</style>
+</head>
+<body>
+<main class="tarjeta">
+  <p class="etiqueta">Prueba de la pasarela</p>
+  <h1>Llegaste por <strong id="origen">enlace</strong></h1>
+  <p class="detalle" id="detalle">Abriste el enlace compartido.</p>
+
+  <p class="estado alerta" id="estado">
+    <span><span id="estado-titulo">Página abierta directamente</span>
+    <small id="estado-detalle">No pasaste por la pasarela, así que no se contó ninguna visita.</small></span>
+  </p>
+
+  <p class="pie"><span class="marca">quezito<b>.net</b></span> · prototipo de contador</p>
+</main>
+
+<script>
+(function () {
+  // Mismo formato que la pasarela /t/.
+  var ORIGENES = {
+    n: { nombre: 'NFC', detalle: 'Tocaste la tarjeta con el teléfono.' },
+    q: { nombre: 'QR', detalle: 'Escaneaste el código QR.' }
+  };
+  var ENLACE = { nombre: 'enlace', detalle: 'Abriste el enlace compartido.' };
+
+  var ESTADOS = {
+    contada: {
+      titulo: 'Visita contada',
+      detalle: 'El aviso salió al contador.',
+      alerta: false
+    },
+    repetida: {
+      titulo: 'Lectura repetida: no se contó',
+      detalle: 'Este navegador ya pasó por la pasarela hace menos de 10 segundos.',
+      alerta: true
+    },
+    'sin-envio': {
+      titulo: 'No se pudo enviar el aviso',
+      detalle: 'Esta visita no quedó contada.',
+      alerta: true
+    }
+  };
+
+  var s = new URLSearchParams(location.search).get('s');
+  var origen = Object.prototype.hasOwnProperty.call(ORIGENES, s) ? ORIGENES[s] : ENLACE;
+  document.getElementById('origen').textContent = origen.nombre;
+  document.getElementById('detalle').textContent = origen.detalle;
+
+  // El resultado lo deja la pasarela; se borra al leerlo para que una recarga
+  // no muestre de nuevo "contada".
+  var resultado = null;
+  try {
+    resultado = sessionStorage.getItem('pasarela:resultado');
+    sessionStorage.removeItem('pasarela:resultado');
+  } catch (e) {}
+
+  var estado = Object.prototype.hasOwnProperty.call(ESTADOS, resultado) ? ESTADOS[resultado] : null;
+  if (estado) {
+    document.getElementById('estado-titulo').textContent = estado.titulo;
+    document.getElementById('estado-detalle').textContent = estado.detalle;
+    document.getElementById('estado').classList.toggle('alerta', estado.alerta);
+  }
+})();
+</script>
+</body>
+</html>
