@@ -4,6 +4,9 @@ Prueba de concepto: una tarjeta NFC, un QR y un enlace llevan a la misma pasarel
 que cuenta cada visita según su origen. Corre en Cloudflare Workers con una base D1.
 Es un prototipo: la API es pública y no hay panel privado.
 
+Publicado en **https://nfc.quezito.net** (dominio personalizado del Worker; el subdominio
+de `workers.dev` sigue activo como respaldo).
+
 ## Estructura
 
 | Ruta | Qué es |
@@ -67,3 +70,4 @@ Avance según el plan del prototipo:
 2. API de conteo: `POST /api/visita` y `GET /api/contador`, con validación del origen.
 3. Pasarela y destino: `/t/` y `/destino/`, con el filtro de 10 segundos.
 4. Página del contador: `/contador/`, se actualiza sola cada 3 s (se pausa con la pestaña oculta).
+5. Subdominio: `nfc.quezito.net` asociado al Worker como dominio personalizado, con HTTPS.
