@@ -3,8 +3,14 @@
   "name": "nfc-pasarela",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
   "preview_urls": false,
+
+  // Dominio público del prototipo. Cloudflare crea el registro DNS y el certificado.
+  // workers.dev queda activo como respaldo mientras dura el prototipo.
+  "routes": [
+    { "pattern": "nfc.quezito.net", "custom_domain": true }
+  ],
+  "workers_dev": true,
 
   // Archivos estáticos (pasarela /t/, /destino/, /contador/).
   // Solo /api/* pasa primero por el Worker.
