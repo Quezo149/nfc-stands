@@ -1,31 +1,23 @@
-// Worker nfc-pasarela. Paso 1: solo la base.
-// Las rutas /api/* pasan por aquí; el resto lo sirven los archivos de public/.
-// La API de conteo (/api/visita y /api/contador) se agrega en el paso 2.
+// Worker nfc-pasarela.
+// Las rutas /api/* pasan por aquí (ver run_worker_first en wrangler.jsonc);
+// el resto lo sirven los archivos estáticos de public/.
 
-function json(datos, estado = 200) {
-  return new Response(JSON.stringify(datos), {
-    status: estado,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    },
-  });
-}
+import { atenderApi } from './api.js';
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-
-    // Verificación del paso 1: el Worker responde y alcanza la base D1.
-    if (url.pathname === '/api/salud') {
-      const fila = await env.DB.prepare('SELECT COUNT(*) AS visitas FROM visitas').first();
-      return json({ ok: true, base: 'nfc-contador', visitas: fila.visitas });
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/api/')) {
+      try {
+        return await atenderApi(request, env);
+      } catch (e) {
+        console.error('Error en la API', e);
+        return new Response(JSON.stringify({ ok: false, error: 'Error interno' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+        });
+      }
     }
-
-    if (url.pathname.startsWith('/api/')) {
-      return json({ ok: false, error: 'Ruta no encontrada' }, 404);
-    }
-
     return env.ASSETS.fetch(request);
   },
 };
