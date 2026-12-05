@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>quezito.net</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+         background: #f4f7f6; color: #5b6a65; }
+  @media (prefers-color-scheme: dark) { body { background: #0f1312; color: #93a19c; } }
+  a { color: inherit; }
+</style>
+<script>
+// Pasarela: cuenta la visita y salta al destino sin esperar la respuesta.
+//   /t/?s=n  NFC (grabada en la tarjeta)
+//   /t/?s=q  QR
+//   /t/      enlace compartido
+// No cambiar este formato: lo que se graba en un chip queda en terreno.
+(function () {
+  var ORIGENES = { n: 'nfc', q: 'qr' };
+  var VENTANA_MS = 10000;               // ignora una segunda lectura antes de 10 s
+  var CLAVE_ULTIMA = 'pasarela:ultima'; // marca de tiempo de la última visita contada
+  var CLAVE_RESULTADO = 'pasarela:resultado';
+
+  var s = new URLSearchParams(location.search).get('s');
+  var conocido = Object.prototype.hasOwnProperty.call(ORIGENES, s);
+  var origen = conocido ? ORIGENES[s] : 'enlace';
+
+  // localStorage se comparte entre pestañas (una doble lectura NFC suele abrir otra);
+  // sessionStorage queda de respaldo si el navegador bloquea localStorage.
+  function leer(almacen, clave) {
+    try { return window[almacen].getItem(clave); } catch (e) { return null; }
+  }
+  function guardar(almacen, clave, valor) {
+    try { window[almacen].setItem(clave, valor); } catch (e) {}
+  }
+
+  function enviar() {
+    var cuerpo = JSON.stringify({ origen: origen });
+    try {
+      if (navigator.sendBeacon && navigator.sendBeacon('/api/visita', cuerpo)) return true;
+    } catch (e) {}
+    try {
+      fetch('/api/visita', { method: 'POST', body: cuerpo, keepalive: true,
+                             headers: { 'content-type': 'text/plain' } });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  var ahora = Date.now();
+  var ultima = Math.max(Number(leer('localStorage', CLAVE_ULTIMA)) || 0,
+                        Number(leer('sessionStorage', CLAVE_ULTIMA)) || 0);
+  var resultado;
+  if (ahora - ultima >= 0 && ahora - ultima < VENTANA_MS) {
+    resultado = 'repetida';
+  } else {
+    guardar('localStorage', CLAVE_ULTIMA, String(ahora));
+    guardar('sessionStorage', CLAVE_ULTIMA, String(ahora));
+    resultado = enviar() ? 'contada' : 'sin-envio';
+  }
+
+  // El destino lo lee para mostrar si la visita se contó.
+  guardar('sessionStorage', CLAVE_RESULTADO, resultado);
+  location.replace('/destino/' + (conocido ? '?s=' + s : ''));
+})();
+</script>
+</head>
+<body>
+<p>Abriendo…</p>
+<noscript><p><a href="/destino/">Continuar</a></p></noscript>
+</body>
+</html>
