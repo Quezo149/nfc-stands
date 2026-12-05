@@ -1,11 +1,14 @@
 // API de conteo de la pasarela.
 //   POST /api/visita    registra una visita: cuerpo JSON {"origen": "nfc" | "qr" | "enlace"}
-//   GET  /api/contador  totales por origen, total general y última visita
+//   GET  /api/contador  totales por origen, total general, última visita y lecturas recientes
 //   GET  /api/salud     verifica que el Worker llega a la base
 
 import { tipoDispositivo } from './dispositivo.js';
 
 export const ORIGENES = ['nfc', 'qr', 'enlace'];
+
+// Cuántas lecturas recientes devuelve /api/contador.
+const RECIENTES = 10;
 
 // El aviso es diminuto; cualquier cuerpo más grande se rechaza sin leerlo entero.
 const MAX_CUERPO = 1024;
@@ -57,20 +60,25 @@ async function registrarVisita(request, env) {
 }
 
 async function leerContador(env) {
-  const [porOrigen, ultima] = await env.DB.batch([
+  const [porOrigen, recientes] = await env.DB.batch([
     env.DB.prepare('SELECT origen, COUNT(*) AS n FROM visitas GROUP BY origen'),
-    env.DB.prepare('SELECT fecha, origen FROM visitas ORDER BY id DESC LIMIT 1'),
+    env.DB.prepare('SELECT id, fecha, origen, dispositivo FROM visitas ORDER BY id DESC LIMIT ?')
+      .bind(RECIENTES),
   ]);
 
   const origenes = Object.fromEntries(ORIGENES.map((o) => [o, 0]));
   for (const fila of porOrigen.results) origenes[fila.origen] = fila.n;
   const total = ORIGENES.reduce((suma, o) => suma + origenes[o], 0);
 
+  const ultima = recientes.results[0];
   return json({
     ok: true,
+    // Hora del servidor: la página calcula "hace X s" con ella, sin depender del reloj del teléfono.
+    ahora: new Date().toISOString(),
     total,
     origenes,
-    ultima: ultima.results[0] ?? null,
+    ultima: ultima ? { fecha: ultima.fecha, origen: ultima.origen } : null,
+    recientes: recientes.results,
   });
 }
 

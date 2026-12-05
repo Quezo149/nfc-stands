@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Contador en vivo · Pasarela quezito.net</title>
+<link rel="preload" href="/fuentes/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<style>
+  .tarjeta { max-width: 440px; }
+
+  .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .cabecera .etiqueta { margin: 0; }
+
+  /* Indicador de conexión */
+  .vivo { display: inline-flex; align-items: center; gap: 7px; font-size: .82rem; font-weight: 600; color: var(--suave); }
+  .vivo::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--acento);
+                  box-shadow: 0 0 0 0 var(--acento); animation: latido 2s ease-out infinite; }
+  .vivo.error::before { background: var(--aviso); animation: none; }
+  @keyframes latido { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 55%, transparent); }
+                      100% { box-shadow: 0 0 0 8px transparent; } }
+
+  /* Total */
+  .total { margin: 18px 0 0; display: flex; align-items: baseline; gap: 10px; }
+  .total strong { font-size: 4rem; line-height: 1; font-weight: 800; letter-spacing: -.03em;
+                  font-variant-numeric: tabular-nums; }
+  .total span { color: var(--suave); font-weight: 600; }
+  .total.sube strong { animation: sube .6s ease-out; }
+  @keyframes sube { 0% { color: var(--acento); transform: translateY(-3px); } 100% { color: inherit; transform: none; } }
+  .ultima { margin: 8px 0 0; color: var(--suave); }
+  .ultima b { color: var(--texto); font-weight: 600; }
+
+  h2 { margin: 26px 0 12px; font-size: .8rem; font-weight: 600; letter-spacing: .06em;
+       text-transform: uppercase; color: var(--suave); }
+
+  /* Barras por origen: una sola serie, así que un solo color; el nombre va escrito al lado. */
+  .barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .barra { display: grid; grid-template-columns: 4.2rem 1fr auto; align-items: center; gap: 12px; }
+  .barra .nombre { font-weight: 600; }
+  .barra .pista { height: 12px; border-radius: 4px; background: var(--linea); overflow: hidden; }
+  .barra .pista, .barra .relleno { display: block; }
+  .barra .relleno { height: 100%; width: 0; border-radius: 0 4px 4px 0; background: var(--acento);
+                    transition: width .6s ease-out; }
+  .barra .cifra { min-width: 5.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .barra .cifra small { color: var(--suave); }
+
+  /* Últimas lecturas */
+  .lecturas { list-style: none; margin: 0; padding: 0; }
+  .lecturas li { display: grid; grid-template-columns: 4.2rem 1fr auto; gap: 12px; align-items: center;
+                 padding: 9px 0; }
+  .lecturas li + li { border-top: 1px solid var(--linea); }
+  .lecturas .origen { font-weight: 600; }
+  .lecturas .equipo { color: var(--suave); }
+  .lecturas .hace { color: var(--suave); font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .lecturas li.nueva { animation: nueva 2.4s ease-out; }
+  @keyframes nueva { 0%, 30% { background: var(--acento-fondo); box-shadow: -8px 0 0 var(--acento-fondo), 8px 0 0 var(--acento-fondo); }
+                     100% { background: transparent; box-shadow: none; } }
+  .lecturas .vacio { display: block; color: var(--suave); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="tarjeta">
+  <div class="cabecera">
+    <p class="etiqueta">Contador de la pasarela</p>
+    <span class="vivo" id="vivo" role="status">Conectando…</span>
+  </div>
+
+  <p class="total" id="total-caja"><strong id="total">0</strong><span id="total-unidad">visitas</span></p>
+  <p class="ultima" id="ultima">Cargando…</p>
+
+  <h2>Por origen</h2>
+  <ul class="barras" id="barras"></ul>
+
+  <h2>Últimas lecturas</h2>
+  <ul class="lecturas" id="lecturas"><li class="vacio">Cargando…</li></ul>
+
+  <p class="pie"><span class="marca">quezito<b>.net</b></span> · prototipo · se actualiza cada 3 s</p>
+</main>
+
+<script>
+(function () {
+  var INTERVALO_MS = 3000;
+  var ORIGENES = [
+    { clave: 'nfc', nombre: 'NFC' },
+    { clave: 'qr', nombre: 'QR' },
+    { clave: 'enlace', nombre: 'Enlace' }
+  ];
+  var NOMBRE_ORIGEN = { nfc: 'NFC', qr: 'QR', enlace: 'Enlace' };
+  var NOMBRE_EQUIPO = { android: 'Android', iphone: 'iPhone', computador: 'Computador', otro: 'Otro' };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var numero = new Intl.NumberFormat('es-CL');
+  var fechaCorta = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  var datos = null;          // última respuesta de la API
+  var desfaseMs = 0;         // hora del servidor menos hora local
+  var ultimoIdVisto = null;  // para resaltar lecturas nuevas
+  var temporizador = null;
+
+  function el(etiqueta, clase, texto) {
+    var nodo = document.createElement(etiqueta);
+    if (clase) nodo.className = clase;
+    if (texto != null) nodo.textContent = texto;
+    return nodo;
+  }
+
+  // "hace 12 s", "hace 3 min", "hace 2 h" o la fecha si es más antigua.
+  function hace(fechaIso) {
+    var fecha = new Date(fechaIso);
+    var seg = Math.max(0, Math.round((Date.now() + desfaseMs - fecha.getTime()) / 1000));
+    if (seg < 60) return 'hace ' + seg + ' s';
+    if (seg < 3600) return 'hace ' + Math.floor(seg / 60) + ' min';
+    if (seg < 86400) return 'hace ' + Math.floor(seg / 3600) + ' h';
+    return fechaCorta.format(fecha);
+  }
+
+  // Las barras se arman una vez; después solo cambian ancho y cifras.
+  function armarBarras() {
+    var lista = $('barras');
+    ORIGENES.forEach(function (o) {
+      var fila = el('li', 'barra');
+      fila.id = 'barra-' + o.clave;
+      fila.appendChild(el('span', 'nombre', o.nombre));
+      var pista = el('span', 'pista');
+      pista.appendChild(el('span', 'relleno'));
+      fila.appendChild(pista);
+      fila.appendChild(el('span', 'cifra'));
+      lista.appendChild(fila);
+    });
+  }
+
+  function pintarBarras(d) {
+    var maximo = Math.max.apply(null, ORIGENES.map(function (o) { return d.origenes[o.clave]; }));
+    ORIGENES.forEach(function (o) {
+      var n = d.origenes[o.clave];
+      var pct = d.total ? Math.round((n / d.total) * 100) : 0;
+      var fila = $('barra-' + o.clave);
+      // La barra más larga llena la pista; las demás, en proporción a ella.
+      fila.querySelector('.relleno').style.width = (maximo ? (n / maximo) * 100 : 0) + '%';
+      var cifra = fila.querySelector('.cifra');
+      cifra.textContent = numero.format(n) + ' ';
+      cifra.appendChild(el('small', null, '· ' + pct + ' %'));
+      fila.title = o.nombre + ': ' + numero.format(n) + (n === 1 ? ' visita' : ' visitas') + ' (' + pct + ' %)';
+    });
+  }
+
+  function pintarLecturas(d) {
+    var lista = $('lecturas');
+    lista.textContent = '';
+    if (!d.recientes.length) {
+      lista.appendChild(el('li', 'vacio', 'Todavía no hay lecturas. Toca la tarjeta, escanea el QR o abre el enlace.'));
+      return;
+    }
+    d.recientes.forEach(function (v) {
+      var fila = el('li', ultimoIdVisto !== null && v.id > ultimoIdVisto ? 'nueva' : '');
+      fila.appendChild(el('span', 'origen', NOMBRE_ORIGEN[v.origen] || v.origen));
+      fila.appendChild(el('span', 'equipo', NOMBRE_EQUIPO[v.dispositivo] || v.dispositivo));
+      var cuando = el('span', 'hace', hace(v.fecha));
+      cuando.setAttribute('data-fecha', v.fecha);
+      cuando.title = fechaCorta.format(new Date(v.fecha));
+      fila.appendChild(cuando);
+      lista.appendChild(fila);
+    });
+  }
+
+  function pintarUltima(d) {
+    var p = $('ultima');
+    p.textContent = '';
+    if (!d.ultima) { p.textContent = 'Sin visitas todavía.'; return; }
+    p.appendChild(document.createTextNode('Última visita: '));
+    var cuando = el('b', null, hace(d.ultima.fecha));
+    cuando.setAttribute('data-fecha', d.ultima.fecha);
+    p.appendChild(cuando);
+    p.appendChild(document.createTextNode(' · por ' + (NOMBRE_ORIGEN[d.ultima.origen] || d.ultima.origen)));
+  }
+
+  function pintar(d) {
+    var subio = datos && d.total > datos.total;
+    $('total').textContent = numero.format(d.total);
+    $('total-unidad').textContent = d.total === 1 ? 'visita' : 'visitas';
+    var caja = $('total-caja');
+    if (subio) { caja.classList.remove('sube'); void caja.offsetWidth; caja.classList.add('sube'); }
+    pintarUltima(d);
+    pintarBarras(d);
+    pintarLecturas(d);
+    ultimoIdVisto = d.recientes.length ? d.recientes[0].id : (ultimoIdVisto === null ? 0 : ultimoIdVisto);
+    datos = d;
+  }
+
+  // Entre consultas, los "hace X s" siguen avanzando cada segundo.
+  function refrescarTiempos() {
+    var nodos = document.querySelectorAll('[data-fecha]');
+    for (var i = 0; i < nodos.length; i++) nodos[i].textContent = hace(nodos[i].getAttribute('data-fecha'));
+  }
+
+  function estadoConexion(ok) {
+    var vivo = $('vivo');
+    vivo.textContent = ok ? 'En vivo' : 'Sin conexión, reintentando';
+    vivo.classList.toggle('error', !ok);
+  }
+
+  function consultar() {
+    clearTimeout(temporizador);
+    fetch('/api/contador', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        desfaseMs = new Date(d.ahora).getTime() - Date.now();
+        pintar(d);
+        estadoConexion(true);
+      })
+      .catch(function () { estadoConexion(false); })
+      .then(function () {
+        // Con la pestaña oculta no se consulta; se retoma al volver.
+        if (!document.hidden) temporizador = setTimeout(consultar, INTERVALO_MS);
+      });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) consultar(); else clearTimeout(temporizador);
+  });
+
+  armarBarras();
+  setInterval(refrescarTiempos, 1000);
+  consultar();
+})();
+</script>
+</body>
+</html>
