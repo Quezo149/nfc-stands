@@ -14,6 +14,7 @@ Es un prototipo: la API es pública y no hay panel privado.
 | `src/dispositivo.js` | Clasifica el User-Agent en android, iphone, computador u otro |
 | `public/t/` | Pasarela: cuenta la visita con `sendBeacon` y salta al destino con `location.replace` |
 | `public/destino/` | Página de llegada: muestra el origen (NFC, QR o enlace) y si la visita se contó |
+| `public/contador/` | Contador público en vivo: total, barras por origen y últimas lecturas; consulta la API cada 3 s |
 | `public/estilo.css` | Estilo común (colores, tema claro y oscuro, Figtree) |
 | `public/fuentes/` | Figtree vendorizada (licencia OFL en `OFL.txt`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
@@ -52,7 +53,7 @@ directamente no cuenta nada.
 | Método y ruta | Qué hace | Respuesta |
 |---|---|---|
 | `POST /api/visita` | Registra una visita. Cuerpo JSON `{"origen": "nfc"}` (también `qr` o `enlace`); se acepta como `text/plain` para que funcione con `sendBeacon` | `204` si se guardó; `400` si el origen no es válido |
-| `GET /api/contador` | Totales por origen, total general y última visita | `{"ok":true,"total":4,"origenes":{"nfc":2,"qr":1,"enlace":1},"ultima":{"fecha":"2026-12-05T22:44:12.574Z","origen":"enlace"}}` |
+| `GET /api/contador` | Totales por origen, total general, última visita y las 10 lecturas más recientes. `ahora` es la hora del servidor, para calcular "hace X s" sin depender del reloj del teléfono | `{"ok":true,"ahora":"…","total":4,"origenes":{"nfc":2,"qr":1,"enlace":1},"ultima":{"fecha":"…","origen":"enlace"},"recientes":[{"id":4,"fecha":"…","origen":"enlace","dispositivo":"android"}]}` |
 | `GET /api/salud` | Verifica que el Worker llega a la base | `{"ok":true,"base":"nfc-contador","visitas":0}` |
 
 Otros métodos responden `405`; otras rutas de `/api/`, `404`. El dispositivo se deduce del
@@ -65,3 +66,4 @@ Avance según el plan del prototipo:
 1. Base en Cloudflare: Worker y base D1 creados. `GET /api/salud` confirma que el Worker llega a la base.
 2. API de conteo: `POST /api/visita` y `GET /api/contador`, con validación del origen.
 3. Pasarela y destino: `/t/` y `/destino/`, con el filtro de 10 segundos.
+4. Página del contador: `/contador/`, se actualiza sola cada 3 s (se pausa con la pestaña oculta).
