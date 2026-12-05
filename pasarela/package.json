@@ -8,7 +8,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:migrar": "wrangler d1 migrations apply nfc-contador --remote",
-    "db:migrar-local": "wrangler d1 migrations apply nfc-contador --local"
+    "db:migrar-local": "wrangler d1 migrations apply nfc-contador --local",
+    "db:vaciar": "wrangler d1 execute nfc-contador --remote --file sql/vaciar-visitas.sql"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"

@@ -9,9 +9,12 @@ Es un prototipo: la API es pública y no hay panel privado.
 | Ruta | Qué es |
 |---|---|
 | `wrangler.jsonc` | Configuración del Worker `nfc-pasarela` (assets + base D1 `nfc-contador`) |
-| `src/index.js` | Worker: atiende `/api/*`; lo demás lo sirven los archivos de `public/` |
+| `src/index.js` | Worker: envía `/api/*` a la API; lo demás lo sirven los archivos de `public/` |
+| `src/api.js` | API de conteo |
+| `src/dispositivo.js` | Clasifica el User-Agent en android, iphone, computador u otro |
 | `public/` | Páginas estáticas (pasarela `/t/`, `/destino/`, `/contador/`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
+| `sql/` | Consultas de mantenimiento (vaciar el contador) |
 
 ## Comandos
 
@@ -22,10 +25,23 @@ npm run deploy            # publica el Worker y los archivos estáticos
 npm run db:migrar         # aplica migraciones pendientes en la base remota
 npm run dev               # servidor local (usa una base D1 local)
 npm run db:migrar-local   # aplica migraciones en la base local
+npm run db:vaciar         # deja el contador remoto en cero (borra todas las visitas)
 ```
+
+## API
+
+| Método y ruta | Qué hace | Respuesta |
+|---|---|---|
+| `POST /api/visita` | Registra una visita. Cuerpo JSON `{"origen": "nfc"}` (también `qr` o `enlace`); se acepta como `text/plain` para que funcione con `sendBeacon` | `204` si se guardó; `400` si el origen no es válido |
+| `GET /api/contador` | Totales por origen, total general y última visita | `{"ok":true,"total":4,"origenes":{"nfc":2,"qr":1,"enlace":1},"ultima":{"fecha":"2026-12-05T22:44:12.574Z","origen":"enlace"}}` |
+| `GET /api/salud` | Verifica que el Worker llega a la base | `{"ok":true,"base":"nfc-contador","visitas":0}` |
+
+Otros métodos responden `405`; otras rutas de `/api/`, `404`. El dispositivo se deduce del
+User-Agent y solo se guarda la categoría; no se guarda la IP ni el User-Agent completo.
 
 ## Estado
 
 Avance según el plan del prototipo:
 
 1. Base en Cloudflare: Worker y base D1 creados. `GET /api/salud` confirma que el Worker llega a la base.
+2. API de conteo: `POST /api/visita` y `GET /api/contador`, con validación del origen.
