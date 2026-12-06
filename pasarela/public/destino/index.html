@@ -67,7 +67,8 @@
     }
   };
 
-  var s = new URLSearchParams(location.search).get('s');
+  // Misma normalización que la pasarela /t/.
+  var s = (new URLSearchParams(location.search).get('s') || '').toLowerCase().replace(/[^a-z0-9]+$/, '');
   var origen = Object.prototype.hasOwnProperty.call(ORIGENES, s) ? ORIGENES[s] : ENLACE;
   document.getElementById('origen').textContent = origen.nombre;
   document.getElementById('detalle').textContent = origen.detalle;

@@ -55,7 +55,9 @@ El QR apunta a `https://nfc.quezito.net/t/?s=q` (versión 3, corrección Q, 29 �
 Al grabar una tarjeta, escribir la URL a mano. Copiarla de la barra del navegador deja
 `/destino/?s=n`, que se salta la pasarela y no cuenta la visita.
 
-Un valor de `s` desconocido se cuenta como enlace. Si el mismo navegador vuelve a pasar por
+La marca tolera mayúsculas y signos pegados al final, que aparecen al copiar una URL de un
+chat: `?s=q.`, `?s=q)` o `?s=Q` cuentan como QR, y el destino queda con la URL limpia
+(`/destino/?s=q`). Un valor de `s` desconocido se cuenta como enlace. Si el mismo navegador vuelve a pasar por
 la pasarela antes de 10 segundos (por ejemplo, una doble lectura del chip), no se cuenta;
 la marca se guarda en `localStorage`, con `sessionStorage` de respaldo. Abrir `/destino/`
 directamente no cuenta nada.
@@ -81,3 +83,26 @@ Avance según el plan del prototipo:
 4. Página del contador: `/contador/`, se actualiza sola cada 3 s (se pausa con la pestaña oculta).
 5. Subdominio: `nfc.quezito.net` asociado al Worker como dominio personalizado, con HTTPS.
 6. Tarjeta, QR y enlace: tarjeta grabada con `/t/?s=n` y probada desde el S22; QR generado en `qr/`.
+7. Pruebas (2026-12-05, desde un Samsung Galaxy S22 con Samsung Internet):
+
+| Prueba | Resultado |
+|---|---|
+| Toque NFC | Cuenta como NFC · Android |
+| QR con la cámara | Cuenta como QR · Android |
+| Enlace sin marca | Cuenta como enlace |
+| Enlace pegado en WhatsApp sin abrirlo | No suma: WhatsApp solo pide el ícono y no ejecuta la página |
+| Doble lectura de la tarjeta | La segunda sale como "Lectura repetida" y no suma |
+| Velocidad con datos móviles | Del toque al destino sin demora perceptible |
+| iPhone | Pendiente (requiere iPhone XS o más nuevo para leer con solo acercar) |
+
+## Límites y observaciones
+
+- La API es pública: cualquiera puede sumar visitas. Algunos escáneres de enlaces ejecutan
+  JavaScript y también suman (se vio un Chrome de Windows haciéndolo); los que no lo ejecutan,
+  como WhatsApp, no.
+- Una URL de la tarjeta copiada y abierta a mano cuenta como NFC.
+- En el S22 la tarjeta se abre con Samsung Internet, no con Chrome.
+- El QR deja de leerse si se tapa una de sus tres esquinas, aunque sea un poco: la corrección
+  de errores no protege esos cuadros. En el stand nada debe taparlo, incluido su margen blanco.
+- La base D1 quedó en la región ENAM (este de Norteamérica). No afecta al toque, porque el aviso
+  no se espera, pero hace un poco más lenta la página del contador.
