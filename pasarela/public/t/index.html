@@ -25,7 +25,9 @@
   var CLAVE_ULTIMA = 'pasarela:ultima'; // marca de tiempo de la última visita contada
   var CLAVE_RESULTADO = 'pasarela:resultado';
 
-  var s = new URLSearchParams(location.search).get('s');
+  // Tolera mayúsculas y signos pegados al final (por ejemplo "?s=q`" o "?s=q." al copiar
+  // una URL de un chat): "q`" se lee como "q". Lo que no se reconoce cuenta como enlace.
+  var s = (new URLSearchParams(location.search).get('s') || '').toLowerCase().replace(/[^a-z0-9]+$/, '');
   var conocido = Object.prototype.hasOwnProperty.call(ORIGENES, s);
   var origen = conocido ? ORIGENES[s] : 'enlace';
 
