@@ -21,7 +21,8 @@ de `workers.dev` sigue activo como respaldo).
 | `public/contador/` | Contador público en vivo: total, barras por origen y últimas lecturas; consulta la API cada 3 s |
 | `public/registro.json` | Registro de negocios y tarjetas: a dónde lleva cada tarjeta y en qué modo |
 | `public/aviso/` | Aviso para una tarjeta desconocida, inactiva o mal configurada (no se cuenta la visita) |
-| `public/l/<negocio>/` | Páginas del negocio. Por ahora provisorias: muestran tarjeta, origen y si la visita se contó |
+| `public/l/negocio.css`, `negocio.js` | Estilo y comportamiento comunes de las páginas de un negocio: conservan la tarjeta al navegar, cuentan los botones y muestran la franja de prueba |
+| `public/l/cafe-alero/` | Café Alero (ficticio): ficha, `resena/` (reseña simulada), `carta/`, `externo/` (WhatsApp o Instagram simulados) y `cafe-alero.vcf` |
 | `public/estilo.css` | Estilo común (colores, tema claro y oscuro, Figtree) |
 | `public/fuentes/` | Figtree vendorizada (licencia OFL en `OFL.txt`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
@@ -77,6 +78,19 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 | `prototipo` | `/destino/?s=…` |
 | `menu` | Ficha del negocio: `/l/<negocio>/?c=01&s=n` |
 | `directo` | La acción de la tarjeta: `resena` y `carta` a `/l/<negocio>/<accion>/`, `whatsapp` e `instagram` a `/l/<negocio>/externo/?a=…`, `contacto` a la ficha |
+
+### Páginas del negocio
+
+- Cada botón de la ficha avisa a `/api/accion` con `sendBeacon` y sigue a su página
+  (Guardar contacto descarga el `.vcf`). Sin `?c=` en la URL (ficha abierta desde un enlace
+  suelto) los botones no se cuentan.
+- En modo directo la acción la cuenta la pasarela, junto con la visita y solo si la visita se
+  contó: recargar la página o una doble lectura no la suman de nuevo.
+- Todo es simulado: la reseña no se envía a ningún lado, WhatsApp e Instagram muestran
+  "aquí se abriría…" y el contacto no tiene teléfono ni correo. Todas las páginas llevan al pie
+  "Negocio ficticio de demostración".
+- Con `&debug` en la URL de la pasarela (`/t/?c=01&s=n&debug`) la página del negocio muestra
+  una franja con la tarjeta, el origen y si la visita se contó; se conserva al navegar.
 
 | Tarjeta | Negocio | Modo | URL grabada |
 |---|---|---|---|

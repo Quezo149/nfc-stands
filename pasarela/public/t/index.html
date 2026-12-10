@@ -48,14 +48,14 @@
     try { window[almacen].setItem(clave, valor); } catch (e) {}
   }
 
-  function enviar() {
-    var cuerpo = JSON.stringify({ origen: origen, tarjeta: tarjeta });
+  function enviar(ruta, datos) {
+    var cuerpo = JSON.stringify(datos);
     try {
-      if (navigator.sendBeacon && navigator.sendBeacon('/api/visita', cuerpo)) return true;
+      if (navigator.sendBeacon && navigator.sendBeacon(ruta, cuerpo)) return true;
     } catch (e) {}
     try {
-      fetch('/api/visita', { method: 'POST', body: cuerpo, keepalive: true,
-                             headers: { 'content-type': 'text/plain' } });
+      fetch(ruta, { method: 'POST', body: cuerpo, keepalive: true,
+                    headers: { 'content-type': 'text/plain' } });
       return true;
     } catch (e) {
       return false;
@@ -75,10 +75,11 @@
     } else {
       guardar('localStorage', clave, String(ahora));
       guardar('sessionStorage', clave, String(ahora));
-      resultado = enviar() ? 'contada' : 'sin-envio';
+      resultado = enviar('/api/visita', { origen: origen, tarjeta: tarjeta }) ? 'contada' : 'sin-envio';
     }
     // La página de llegada lo lee para mostrar si la visita se contó.
     guardar('sessionStorage', CLAVE_RESULTADO, resultado);
+    return resultado;
   }
 
   // Consulta que se pasa a la página de llegada: tarjeta y origen, para verificar la prueba.
@@ -87,6 +88,7 @@
     if (tarjeta !== TARJETA_PROTOTIPO) partes.push('c=' + encodeURIComponent(tarjeta));
     if (conocido) partes.push('s=' + s);
     if (extra) partes.push(extra);
+    if (parametros.has('debug')) partes.push('debug'); // franja de prueba en la página del negocio
     return partes.length ? '?' + partes.join('&') : '';
   }
 
@@ -116,7 +118,10 @@
     var base = '/l/' + id + '/';
     if (datos.modo === 'menu') return { ruta: base + consulta() };
     if (datos.modo === 'directo' && (negocios[id].acciones || []).indexOf(datos.accion) !== -1) {
-      return { ruta: rutaAccion(base, datos.accion) };
+      // La acción se cuenta aquí (no en su página), así una recarga no la suma de nuevo.
+      // contacto es una descarga que no ocurre al saltar: no se cuenta.
+      return { ruta: rutaAccion(base, datos.accion),
+               accion: datos.accion === 'contacto' ? null : datos.accion };
     }
     return { aviso: 'configuracion' };
   }
@@ -138,7 +143,10 @@
       location.replace('/aviso/?c=' + encodeURIComponent(tarjeta) + '&m=' + d.aviso);
       return;
     }
-    contar();
+    // Modo directo: si la visita se contó, también la acción (por ejemplo, reseña desde la mesa).
+    if (contar() === 'contada' && d.accion) {
+      enviar('/api/accion', { tarjeta: tarjeta, accion: d.accion });
+    }
     location.replace(d.ruta);
   }
   var reloj = setTimeout(function () { terminar({ ruta: PROTOTIPO }); }, ESPERA_REGISTRO_MS);
