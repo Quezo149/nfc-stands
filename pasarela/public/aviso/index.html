@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tarjeta no disponible · quezito.net</title>
+<link rel="preload" href="/fuentes/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<style>
+  h1 { margin: 0; font-size: 1.6rem; line-height: 1.2; letter-spacing: -.02em; }
+  .detalle { margin: 10px 0 0; color: var(--suave); }
+  .codigo { margin: 18px 0 0; padding: 10px 14px; border-radius: 12px;
+            background: var(--aviso-fondo); font-size: .9rem; }
+  .codigo b { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main class="tarjeta">
+  <p class="etiqueta">Tarjeta no disponible</p>
+  <h1 id="titulo">Esta tarjeta no está registrada</h1>
+  <p class="detalle" id="detalle">No encontramos a dónde debe llevarte. Si la tocaste en un local, avísale al personal.</p>
+  <p class="codigo">Tarjeta <b id="tarjeta">sin número</b> · la visita no se contó</p>
+  <p class="pie"><span class="marca">quezito<b>.net</b></span></p>
+</main>
+
+<script>
+(function () {
+  // La pasarela /t/ llega aquí con ?c=<tarjeta>&m=<motivo>.
+  var MOTIVOS = {
+    desconocida: {
+      titulo: 'Esta tarjeta no está registrada',
+      detalle: 'No encontramos a dónde debe llevarte. Si la tocaste en un local, avísale al personal.'
+    },
+    inactiva: {
+      titulo: 'Esta tarjeta está desactivada',
+      detalle: 'El local la dio de baja por ahora. Si la tocaste en un local, avísale al personal.'
+    },
+    configuracion: {
+      titulo: 'Esta tarjeta no tiene un destino válido',
+      detalle: 'Está registrada, pero su configuración tiene un error. Si la tocaste en un local, avísale al personal.'
+    }
+  };
+  var q = new URLSearchParams(location.search);
+  var m = q.get('m');
+  var motivo = Object.prototype.hasOwnProperty.call(MOTIVOS, m) ? MOTIVOS[m] : MOTIVOS.desconocida;
+  document.getElementById('titulo').textContent = motivo.titulo;
+  document.getElementById('detalle').textContent = motivo.detalle;
+  var c = (q.get('c') || '').slice(0, 20);
+  if (c) document.getElementById('tarjeta').textContent = c;
+})();
+</script>
+</body>
+</html>
