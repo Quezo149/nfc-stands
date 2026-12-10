@@ -1,0 +1,16 @@
+{
+  "negocios": {
+    "cafe-alero": {
+      "nombre": "Café Alero",
+      "giro": "Cafetería de especialidad · Ñuñoa",
+      "color": "#8a5a3b",
+      "ficticio": true,
+      "acciones": ["resena", "carta", "whatsapp", "instagram", "contacto"]
+    }
+  },
+  "tarjetas": {
+    "00": { "negocio": null, "modo": "prototipo", "etiqueta": "Tarjeta del prototipo", "activa": true },
+    "01": { "negocio": "cafe-alero", "modo": "menu", "etiqueta": "Mesón de caja", "activa": true },
+    "02": { "negocio": "cafe-alero", "modo": "directo", "etiqueta": "Mesa", "accion": "resena", "activa": true }
+  }
+}

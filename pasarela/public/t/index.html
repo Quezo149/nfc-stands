@@ -15,21 +15,29 @@
 </style>
 <script>
 // Pasarela: cuenta la visita y salta al destino sin esperar la respuesta.
-//   /t/?s=n  NFC (grabada en la tarjeta)
-//   /t/?s=q  QR
-//   /t/      enlace compartido
+//   /t/?s=n          NFC (grabada en la tarjeta)
+//   /t/?s=q          QR
+//   /t/              enlace compartido
+//   /t/?c=01&s=n     tarjeta 01 del registro (sin c es la tarjeta 00 del prototipo)
 // No cambiar este formato: lo que se graba en un chip queda en terreno.
 (function () {
   var ORIGENES = { n: 'nfc', q: 'qr' };
-  var VENTANA_MS = 10000;               // ignora una segunda lectura antes de 10 s
-  var CLAVE_ULTIMA = 'pasarela:ultima'; // marca de tiempo de la última visita contada
+  var TARJETA_PROTOTIPO = '00';
+  var VENTANA_MS = 10000;               // ignora una segunda lectura de la misma tarjeta antes de 10 s
+  var ESPERA_REGISTRO_MS = 1500;        // si el registro no llega a tiempo, se cuenta y se sigue al prototipo
   var CLAVE_RESULTADO = 'pasarela:resultado';
+  var propio = Object.prototype.hasOwnProperty;
 
   // Tolera mayúsculas y signos pegados al final (por ejemplo "?s=q`" o "?s=q." al copiar
   // una URL de un chat): "q`" se lee como "q". Lo que no se reconoce cuenta como enlace.
-  var s = (new URLSearchParams(location.search).get('s') || '').toLowerCase().replace(/[^a-z0-9]+$/, '');
-  var conocido = Object.prototype.hasOwnProperty.call(ORIGENES, s);
+  function normalizar(valor) {
+    return (valor || '').toLowerCase().replace(/[^a-z0-9]+$/, '');
+  }
+  var parametros = new URLSearchParams(location.search);
+  var s = normalizar(parametros.get('s'));
+  var conocido = propio.call(ORIGENES, s);
   var origen = conocido ? ORIGENES[s] : 'enlace';
+  var tarjeta = normalizar(parametros.get('c')) || TARJETA_PROTOTIPO;
 
   // localStorage se comparte entre pestañas (una doble lectura NFC suele abrir otra);
   // sessionStorage queda de respaldo si el navegador bloquea localStorage.
@@ -41,7 +49,7 @@
   }
 
   function enviar() {
-    var cuerpo = JSON.stringify({ origen: origen });
+    var cuerpo = JSON.stringify({ origen: origen, tarjeta: tarjeta });
     try {
       if (navigator.sendBeacon && navigator.sendBeacon('/api/visita', cuerpo)) return true;
     } catch (e) {}
@@ -54,21 +62,92 @@
     }
   }
 
-  var ahora = Date.now();
-  var ultima = Math.max(Number(leer('localStorage', CLAVE_ULTIMA)) || 0,
-                        Number(leer('sessionStorage', CLAVE_ULTIMA)) || 0);
-  var resultado;
-  if (ahora - ultima >= 0 && ahora - ultima < VENTANA_MS) {
-    resultado = 'repetida';
-  } else {
-    guardar('localStorage', CLAVE_ULTIMA, String(ahora));
-    guardar('sessionStorage', CLAVE_ULTIMA, String(ahora));
-    resultado = enviar() ? 'contada' : 'sin-envio';
+  // Cuenta la visita salvo que la misma tarjeta se haya leído hace menos de 10 s.
+  // La tarjeta 00 conserva la clave del prototipo.
+  function contar() {
+    var clave = 'pasarela:ultima' + (tarjeta === TARJETA_PROTOTIPO ? '' : ':' + tarjeta);
+    var ahora = Date.now();
+    var ultima = Math.max(Number(leer('localStorage', clave)) || 0,
+                          Number(leer('sessionStorage', clave)) || 0);
+    var resultado;
+    if (ahora - ultima >= 0 && ahora - ultima < VENTANA_MS) {
+      resultado = 'repetida';
+    } else {
+      guardar('localStorage', clave, String(ahora));
+      guardar('sessionStorage', clave, String(ahora));
+      resultado = enviar() ? 'contada' : 'sin-envio';
+    }
+    // La página de llegada lo lee para mostrar si la visita se contó.
+    guardar('sessionStorage', CLAVE_RESULTADO, resultado);
   }
 
-  // El destino lo lee para mostrar si la visita se contó.
-  guardar('sessionStorage', CLAVE_RESULTADO, resultado);
-  location.replace('/destino/' + (conocido ? '?s=' + s : ''));
+  // Consulta que se pasa a la página de llegada: tarjeta y origen, para verificar la prueba.
+  function consulta(extra) {
+    var partes = [];
+    if (tarjeta !== TARJETA_PROTOTIPO) partes.push('c=' + encodeURIComponent(tarjeta));
+    if (conocido) partes.push('s=' + s);
+    if (extra) partes.push(extra);
+    return partes.length ? '?' + partes.join('&') : '';
+  }
+
+  var PROTOTIPO = '/destino/' + (conocido ? '?s=' + s : '');
+
+  // Ruta de cada acción dentro de la página del negocio, para el modo directo.
+  function rutaAccion(base, accion) {
+    if (accion === 'resena' || accion === 'carta') return base + accion + '/' + consulta();
+    if (accion === 'whatsapp' || accion === 'instagram') return base + 'externo/' + consulta('a=' + accion);
+    return base + consulta(); // contacto es una descarga: se abre la ficha
+  }
+
+  // Decide a dónde va la tarjeta según el registro. Si no está, está inactiva o mal
+  // configurada, devuelve un aviso y la visita no se cuenta.
+  function decidir(registro) {
+    var tarjetas = registro && registro.tarjetas;
+    if (!tarjetas || !propio.call(tarjetas, tarjeta)) return { aviso: 'desconocida' };
+    var datos = tarjetas[tarjeta];
+    if (!datos || datos.activa !== true) return { aviso: 'inactiva' };
+    if (datos.modo === 'prototipo') return { ruta: PROTOTIPO };
+
+    var id = datos.negocio;
+    var negocios = registro.negocios || {};
+    if (typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id) || !propio.call(negocios, id)) {
+      return { aviso: 'configuracion' };
+    }
+    var base = '/l/' + id + '/';
+    if (datos.modo === 'menu') return { ruta: base + consulta() };
+    if (datos.modo === 'directo' && (negocios[id].acciones || []).indexOf(datos.accion) !== -1) {
+      return { ruta: rutaAccion(base, datos.accion) };
+    }
+    return { aviso: 'configuracion' };
+  }
+
+  // Tarjeta 00: el mismo camino del prototipo, sin cargar nada extra.
+  if (tarjeta === TARJETA_PROTOTIPO) {
+    contar();
+    location.replace(PROTOTIPO);
+    return;
+  }
+
+  // Si el registro falla o tarda, se cuenta igual y se sigue al destino del prototipo.
+  var resuelto = false;
+  function terminar(d) {
+    if (resuelto) return;
+    resuelto = true;
+    clearTimeout(reloj);
+    if (d.aviso) {
+      location.replace('/aviso/?c=' + encodeURIComponent(tarjeta) + '&m=' + d.aviso);
+      return;
+    }
+    contar();
+    location.replace(d.ruta);
+  }
+  var reloj = setTimeout(function () { terminar({ ruta: PROTOTIPO }); }, ESPERA_REGISTRO_MS);
+
+  // no-cache: revalida con el servidor, así un cambio de modo se ve apenas se despliega.
+  fetch('/registro.json', { cache: 'no-cache' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (registro) { terminar(decidir(registro)); })
+    .catch(function () { terminar({ ruta: PROTOTIPO }); });
 })();
 </script>
 </head>

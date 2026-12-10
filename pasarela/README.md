@@ -18,6 +18,9 @@ de `workers.dev` sigue activo como respaldo).
 | `public/t/` | Pasarela: cuenta la visita con `sendBeacon` y salta al destino con `location.replace` |
 | `public/destino/` | Página de llegada: muestra el origen (NFC, QR o enlace) y si la visita se contó |
 | `public/contador/` | Contador público en vivo: total, barras por origen y últimas lecturas; consulta la API cada 3 s |
+| `public/registro.json` | Registro de negocios y tarjetas: a dónde lleva cada tarjeta y en qué modo |
+| `public/aviso/` | Aviso para una tarjeta desconocida, inactiva o mal configurada (no se cuenta la visita) |
+| `public/l/<negocio>/` | Páginas del negocio. Por ahora provisorias: muestran tarjeta, origen y si la visita se contó |
 | `public/estilo.css` | Estilo común (colores, tema claro y oscuro, Figtree) |
 | `public/fuentes/` | Figtree vendorizada (licencia OFL en `OFL.txt`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
@@ -61,6 +64,35 @@ chat: `?s=q.`, `?s=q)` o `?s=Q` cuentan como QR, y el destino queda con la URL l
 la pasarela antes de 10 segundos (por ejemplo, una doble lectura del chip), no se cuenta;
 la marca se guarda en `localStorage`, con `sessionStorage` de respaldo. Abrir `/destino/`
 directamente no cuenta nada.
+
+## Tarjetas y registro
+
+Una tarjeta se identifica con `c` en la URL: `/t/?c=01&s=n`. Sin `c` (o con `c=00`) es la
+tarjeta del prototipo, que ya está grabada con `/t/?s=n` y sigue el mismo camino de siempre,
+sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y decide:
+
+| Modo | Va a |
+|---|---|
+| `prototipo` | `/destino/?s=…` |
+| `menu` | Ficha del negocio: `/l/<negocio>/?c=01&s=n` |
+| `directo` | La acción de la tarjeta: `resena` y `carta` a `/l/<negocio>/<accion>/`, `whatsapp` e `instagram` a `/l/<negocio>/externo/?a=…`, `contacto` a la ficha |
+
+| Tarjeta | Negocio | Modo | URL grabada |
+|---|---|---|---|
+| `00` | (prototipo) | `prototipo` | `/t/?s=n` |
+| `01` | Café Alero (ficticio), mesón de caja | `menu` | `/t/?c=01&s=n` |
+| `02` | Café Alero (ficticio), mesa | `directo` a `resena` | `/t/?c=02&s=n` |
+
+- Cambiar el destino o el modo de una tarjeta es editar `registro.json` y desplegar; el chip no
+  se toca. Los archivos estáticos se sirven con `max-age=0, must-revalidate` y la pasarela pide
+  el registro con `cache: 'no-cache'`, así que el cambio se ve apenas termina el despliegue.
+- Tarjeta que no está en el registro, inactiva (`"activa": false`) o con un negocio o acción
+  inválidos: va a `/aviso/` y la visita no se cuenta.
+- Si el registro no responde en 1,5 s o falla, la visita se cuenta igual y se sigue a `/destino/`.
+- El filtro de 10 segundos es por tarjeta: leer la 01 y enseguida la 02 cuenta las dos.
+- `c` tolera mayúsculas y signos pegados al final, igual que `s`.
+- El aviso a la API ya incluye la tarjeta (`{"origen": "nfc", "tarjeta": "01"}`); la API la
+  guardará y validará desde el paso 2 de la demo con negocio. Mientras tanto la ignora.
 
 ## API
 
