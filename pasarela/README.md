@@ -21,15 +21,16 @@ de `workers.dev` sigue activo como respaldo).
 | `public/contador/` | Contador público en vivo: total, barras por origen y últimas lecturas; consulta la API cada 3 s |
 | `public/registro.json` | Registro de negocios y tarjetas: a dónde lleva cada tarjeta y en qué modo |
 | `public/aviso/` | Aviso para una tarjeta desconocida, inactiva o mal configurada (no se cuenta la visita) |
-| `public/panel/<negocio>/` | Panel del negocio en vivo (`/panel/cafe-alero/`): visitas de hoy y 7 días, reseñas, cómo llegaron, qué tocaron, por tarjeta y actividad reciente. Consulta `/api/negocio/<id>` cada 3 s (se pausa con la pestaña oculta). Público mientras dure la demo |
+| `public/panel/<negocio>/` | Panel del negocio en vivo (`/panel/dental-puerto-blanco/`, `/panel/cafe-alero/`): visitas de hoy y 7 días, reseñas, cómo llegaron, qué tocaron, por tarjeta y actividad reciente. Consulta `/api/negocio/<id>` cada 3 s (se pausa con la pestaña oculta). Público mientras dure la demo |
 | `public/l/negocio.css`, `negocio.js` | Estilo y comportamiento comunes de las páginas de un negocio: conservan la tarjeta al navegar, cuentan los botones y muestran la franja de prueba |
-| `public/l/cafe-alero/` | Café Alero (ficticio): ficha, `resena/` (reseña simulada), `carta/`, `externo/` (WhatsApp o Instagram simulados) y `cafe-alero.vcf` |
+| `public/l/dental-puerto-blanco/` | Clínica Dental Puerto Blanco (ficticia): ficha, `resena/`, `carta/` (servicios y valores), `externo/` (agendar por WhatsApp o Instagram, simulados); sin "Guardar contacto". Tiene las tarjetas 01 y 02 |
+| `public/l/cafe-alero/` | Café Alero (ficticio): ficha, `resena/`, `carta/`, `externo/` y `.vcf`. Sin tarjetas asignadas por ahora |
 | `public/estilo.css` | Estilo común (colores, tema claro y oscuro, Figtree) |
 | `public/fuentes/` | Figtree vendorizada (licencia OFL en `OFL.txt`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
 | `sql/` | Consultas de mantenimiento (vaciar el contador) |
 | `scripts/generar-qr.cjs` | Genera los QR de la pasarela con `vendor/qrcode.js` |
-| `qr/` | QR listos para imprimir, en SVG (vectorial) y PNG (1200 px): `pasarela-qr` (`/t/?s=q`, prototipo) y `cafe-alero-01-qr` (`/t/?c=01&s=q`, stand de Café Alero) |
+| `qr/` | QR listos para imprimir, en SVG (vectorial) y PNG (1200 px): `pasarela-qr` (`/t/?s=q`, prototipo) y `cafe-alero-01-qr` (`/t/?c=01&s=q`, stand de la tarjeta 01; el nombre del archivo es de cuando la 01 era de Café Alero, la URL sirve para cualquier negocio) |
 
 ## Comandos
 
@@ -41,7 +42,7 @@ npm run db:migrar         # aplica migraciones pendientes en la base remota
 npm run dev               # servidor local (usa una base D1 local)
 npm run db:migrar-local   # aplica migraciones en la base local
 npm run db:vaciar         # deja el contador remoto en cero (borra todas las visitas)
-npm run db:vaciar-demo    # deja el panel de Café Alero en cero (borra visitas y acciones de las tarjetas 01 y 02, no la 00)
+npm run db:vaciar-demo    # deja en cero el panel del negocio de las tarjetas de la demo (borra visitas y acciones de las tarjetas 01 y 02, no la 00)
 npm run db:vaciar-demo-local  # lo mismo en la base local
 npm run qr                # regenera los QR (SVG y PNG; el PNG requiere rsvg-convert)
 ```
@@ -98,8 +99,8 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 | Tarjeta | Negocio | Modo | URL grabada |
 |---|---|---|---|
 | `00` | (prototipo) | `prototipo` | `/t/?s=n` |
-| `01` | Café Alero (ficticio), mesón de caja | `menu` | `/t/?c=01&s=n` |
-| `02` | Café Alero (ficticio), mesa | `directo` a `resena` | `/t/?c=02&s=n` |
+| `01` | Clínica Dental Puerto Blanco (ficticia), recepción | `menu` | `/t/?c=01&s=n` |
+| `02` | Clínica Dental Puerto Blanco (ficticia), sala de espera | `directo` a `resena` | `/t/?c=02&s=n` |
 
 - Cambiar el destino o el modo de una tarjeta es editar `registro.json` y desplegar; el chip no
   se toca. Los archivos estáticos se sirven con `max-age=0, must-revalidate` y la pasarela pide
@@ -114,8 +115,8 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 
 | Tarjeta | URL a grabar | QR |
 |---|---|---|
-| 01 · Mesón de caja | `https://nfc.quezito.net/t/?c=01&s=n` | `qr/cafe-alero-01-qr` (`…/t/?c=01&s=q`, versión 4, 33 × 33 módulos, corrección Q) |
-| 02 · Mesa | `https://nfc.quezito.net/t/?c=02&s=n` | (sin QR) |
+| 01 · Recepción | `https://nfc.quezito.net/t/?c=01&s=n` | `qr/cafe-alero-01-qr` (`…/t/?c=01&s=q`, versión 4, 33 × 33 módulos, corrección Q) |
+| 02 · Sala de espera | `https://nfc.quezito.net/t/?c=02&s=n` | (sin QR) |
 
 - Escribir la URL a mano en NFC Tools (registro URL), sin copiarla de la barra del navegador.
 - No bloquear los chips. Anotar el número a mano en el reverso.
