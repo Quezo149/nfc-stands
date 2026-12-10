@@ -1,14 +1,25 @@
 // API de conteo de la pasarela.
-//   POST /api/visita    registra una visita: cuerpo JSON {"origen": "nfc" | "qr" | "enlace"}
-//   GET  /api/contador  totales por origen, total general, última visita y lecturas recientes
-//   GET  /api/salud     verifica que el Worker llega a la base
+//   POST /api/visita         registra una visita: {"origen": "nfc" | "qr" | "enlace", "tarjeta": "01"}
+//                            (tarjeta opcional; sin ella es la 00 del prototipo)
+//   POST /api/accion         registra un botón tocado en la página del negocio: {"tarjeta": "01", "accion": "resena"}
+//   GET  /api/contador       totales por origen, total general, última visita y lecturas recientes (todas las tarjetas)
+//   GET  /api/negocio/<id>   resumen del negocio para su panel: hoy y 7 días, por origen, tarjeta y acción
+//   GET  /api/salud          verifica que el Worker llega a la base
 
 import { tipoDispositivo } from './dispositivo.js';
+import {
+  TARJETA_PROTOTIPO, leerRegistro, idValido, tarjetaActiva, negocio, tarjetasDeNegocio,
+} from './registro.js';
 
 export const ORIGENES = ['nfc', 'qr', 'enlace'];
+export const ACCIONES = ['resena', 'carta', 'whatsapp', 'instagram', 'contacto'];
 
-// Cuántas lecturas recientes devuelve /api/contador.
+// Cuántas lecturas recientes devuelven /api/contador y /api/negocio.
 const RECIENTES = 10;
+
+// "Hoy" del panel es el día en Chile, no en UTC.
+const ZONA = 'America/Santiago';
+const DIAS_SEMANA = 7;
 
 // El aviso es diminuto; cualquier cuerpo más grande se rechaza sin leerlo entero.
 const MAX_CUERPO = 1024;
@@ -32,31 +43,68 @@ function metodoNoPermitido(permitido) {
   return error(405, 'Método no permitido', { allow: permitido });
 }
 
+const sinContenido = () => new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+
 // sendBeacon envía el cuerpo como text/plain, así que se lee como texto
 // y se interpreta como JSON sin exigir el content-type.
-async function leerOrigen(request) {
+async function leerCuerpo(request) {
   const largo = Number(request.headers.get('content-length') || 0);
   if (largo > MAX_CUERPO) return null;
   const texto = await request.text();
   if (texto.length > MAX_CUERPO) return null;
   try {
     const datos = JSON.parse(texto);
-    return typeof datos?.origen === 'string' ? datos.origen : null;
+    return datos && typeof datos === 'object' && !Array.isArray(datos) ? datos : null;
   } catch {
     return null;
   }
 }
 
 async function registrarVisita(request, env) {
-  const origen = await leerOrigen(request);
+  const cuerpo = await leerCuerpo(request);
+  const origen = cuerpo?.origen;
   if (!ORIGENES.includes(origen)) {
     return error(400, 'Origen inválido: debe ser nfc, qr o enlace');
   }
+
+  // La tarjeta 00 no depende del registro: la del prototipo cuenta aunque el registro falle.
+  const tarjeta = cuerpo.tarjeta ?? TARJETA_PROTOTIPO;
+  if (tarjeta !== TARJETA_PROTOTIPO) {
+    const registro = await leerRegistro(env, request.url);
+    if (!tarjetaActiva(registro, tarjeta)) {
+      return error(400, 'Tarjeta desconocida o inactiva');
+    }
+  }
+
   const dispositivo = tipoDispositivo(request.headers.get('user-agent'));
-  await env.DB.prepare('INSERT INTO visitas (origen, dispositivo) VALUES (?, ?)')
-    .bind(origen, dispositivo)
+  await env.DB.prepare('INSERT INTO visitas (origen, dispositivo, tarjeta) VALUES (?, ?, ?)')
+    .bind(origen, dispositivo, tarjeta)
     .run();
-  return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+  return sinContenido();
+}
+
+async function registrarAccion(request, env) {
+  const cuerpo = await leerCuerpo(request);
+  const accion = cuerpo?.accion;
+  if (!ACCIONES.includes(accion)) {
+    return error(400, `Acción inválida: debe ser ${ACCIONES.join(', ')}`);
+  }
+
+  const registro = await leerRegistro(env, request.url);
+  const datos = tarjetaActiva(registro, cuerpo.tarjeta);
+  const local = datos && negocio(registro, datos.negocio);
+  if (!local) {
+    return error(400, 'Tarjeta desconocida, inactiva o sin negocio');
+  }
+  if (!Array.isArray(local.acciones) || !local.acciones.includes(accion)) {
+    return error(400, 'El negocio de esta tarjeta no tiene esa acción');
+  }
+
+  const dispositivo = tipoDispositivo(request.headers.get('user-agent'));
+  await env.DB.prepare('INSERT INTO acciones (tarjeta, accion, dispositivo) VALUES (?, ?, ?)')
+    .bind(cuerpo.tarjeta, accion, dispositivo)
+    .run();
+  return sinContenido();
 }
 
 async function leerContador(env) {
@@ -82,6 +130,104 @@ async function leerContador(env) {
   });
 }
 
+// Instante (UTC) de la medianoche en Chile de hace `diasAtras` días, con el mismo
+// formato ISO que guarda la base, para comparar fechas como texto.
+function medianocheChile(ahora, diasAtras = 0) {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: ZONA, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(ahora).map((p) => [p.type, Number(p.value)]),
+  );
+  const localComoUtc = Date.UTC(partes.year, partes.month - 1, partes.day,
+                                partes.hour, partes.minute, partes.second);
+  const desfase = localComoUtc - Math.floor(ahora.getTime() / 1000) * 1000;
+  const medianoche = Date.UTC(partes.year, partes.month - 1, partes.day - diasAtras) - desfase;
+  return new Date(medianoche).toISOString();
+}
+
+const ceros = (claves) => Object.fromEntries(claves.map((c) => [c, 0]));
+
+async function leerNegocio(request, env, id) {
+  const registro = await leerRegistro(env, request.url);
+  const local = negocio(registro, id);
+  if (!local) return error(404, 'Negocio no encontrado');
+
+  const ahora = new Date();
+  const hoy = medianocheChile(ahora);
+  const semana = medianocheChile(ahora, DIAS_SEMANA - 1);
+  const tarjetas = tarjetasDeNegocio(registro, id).filter(idValido);
+  const acciones = (local.acciones || []).filter((a) => ACCIONES.includes(a));
+
+  const visitas = { hoy: 0, semana: 0, origenes: ceros(ORIGENES), tarjetas: ceros(tarjetas) };
+  const toques = { hoy: 0, semana: 0, acciones: ceros(acciones), tarjetas: ceros(tarjetas) };
+  let recientes = [];
+
+  if (tarjetas.length) {
+    const lista = tarjetas.map(() => '?').join(', ');
+    const [porVisita, porAccion, ultimas] = await env.DB.batch([
+      env.DB.prepare(
+        `SELECT origen, tarjeta, COUNT(*) AS n, SUM(fecha >= ?) AS hoy
+           FROM visitas WHERE tarjeta IN (${lista}) AND fecha >= ?
+          GROUP BY origen, tarjeta`,
+      ).bind(hoy, ...tarjetas, semana),
+      env.DB.prepare(
+        `SELECT accion, tarjeta, COUNT(*) AS n, SUM(fecha >= ?) AS hoy
+           FROM acciones WHERE tarjeta IN (${lista}) AND fecha >= ?
+          GROUP BY accion, tarjeta`,
+      ).bind(hoy, ...tarjetas, semana),
+      env.DB.prepare(
+        `SELECT 'visita' AS tipo, fecha, tarjeta, origen AS detalle, dispositivo
+           FROM visitas WHERE tarjeta IN (${lista})
+         UNION ALL
+         SELECT 'accion' AS tipo, fecha, tarjeta, accion AS detalle, dispositivo
+           FROM acciones WHERE tarjeta IN (${lista})
+         ORDER BY fecha DESC LIMIT ?`,
+      ).bind(...tarjetas, ...tarjetas, RECIENTES),
+    ]);
+
+    for (const f of porVisita.results) {
+      visitas.semana += f.n;
+      visitas.hoy += f.hoy;
+      visitas.origenes[f.origen] += f.n;
+      visitas.tarjetas[f.tarjeta] += f.n;
+    }
+    for (const f of porAccion.results) {
+      toques.semana += f.n;
+      toques.hoy += f.hoy;
+      // Una acción que el negocio ya no ofrece se sigue sumando al total, sin barra propia.
+      if (f.accion in toques.acciones) toques.acciones[f.accion] += f.n;
+      toques.tarjetas[f.tarjeta] += f.n;
+    }
+    recientes = ultimas.results;
+  }
+
+  return json({
+    ok: true,
+    ahora: ahora.toISOString(),
+    desde: { hoy, semana },
+    negocio: {
+      id,
+      nombre: local.nombre,
+      giro: local.giro,
+      color: local.color,
+      ficticio: local.ficticio === true,
+    },
+    tarjetas: tarjetas.map((t) => ({
+      id: t,
+      etiqueta: registro.tarjetas[t].etiqueta ?? null,
+      modo: registro.tarjetas[t].modo,
+      activa: registro.tarjetas[t].activa === true,
+    })),
+    // Conteos de los últimos 7 días (incluido hoy); "hoy" desde la medianoche en Chile.
+    visitas,
+    acciones: toques,
+    ultima: recientes[0] ?? null,
+    recientes,
+  });
+}
+
 async function salud(env) {
   const fila = await env.DB.prepare('SELECT COUNT(*) AS visitas FROM visitas').first();
   return json({ ok: true, base: 'nfc-contador', visitas: fila.visitas });
@@ -94,11 +240,18 @@ export async function atenderApi(request, env) {
   if (pathname === '/api/visita') {
     return metodo === 'POST' ? registrarVisita(request, env) : metodoNoPermitido('POST');
   }
+  if (pathname === '/api/accion') {
+    return metodo === 'POST' ? registrarAccion(request, env) : metodoNoPermitido('POST');
+  }
   if (pathname === '/api/contador') {
     return metodo === 'GET' ? leerContador(env) : metodoNoPermitido('GET');
   }
   if (pathname === '/api/salud') {
     return metodo === 'GET' ? salud(env) : metodoNoPermitido('GET');
+  }
+  const ruta = pathname.match(/^\/api\/negocio\/([^/]+)\/?$/);
+  if (ruta) {
+    return metodo === 'GET' ? leerNegocio(request, env, ruta[1]) : metodoNoPermitido('GET');
   }
   return error(404, 'Ruta no encontrada');
 }

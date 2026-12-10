@@ -14,6 +14,7 @@ de `workers.dev` sigue activo como respaldo).
 | `wrangler.jsonc` | Configuración del Worker `nfc-pasarela` (assets + base D1 `nfc-contador`) |
 | `src/index.js` | Worker: envía `/api/*` a la API; lo demás lo sirven los archivos de `public/` |
 | `src/api.js` | API de conteo |
+| `src/registro.js` | Lee `public/registro.json` (vía `env.ASSETS`) para validar tarjetas, negocios y acciones |
 | `src/dispositivo.js` | Clasifica el User-Agent en android, iphone, computador u otro |
 | `public/t/` | Pasarela: cuenta la visita con `sendBeacon` y salta al destino con `location.replace` |
 | `public/destino/` | Página de llegada: muestra el origen (NFC, QR o enlace) y si la visita se contó |
@@ -91,19 +92,26 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 - Si el registro no responde en 1,5 s o falla, la visita se cuenta igual y se sigue a `/destino/`.
 - El filtro de 10 segundos es por tarjeta: leer la 01 y enseguida la 02 cuenta las dos.
 - `c` tolera mayúsculas y signos pegados al final, igual que `s`.
-- El aviso a la API ya incluye la tarjeta (`{"origen": "nfc", "tarjeta": "01"}`); la API la
-  guardará y validará desde el paso 2 de la demo con negocio. Mientras tanto la ignora.
+- El aviso a la API incluye la tarjeta (`{"origen": "nfc", "tarjeta": "01"}`). La API la
+  valida contra el registro y la guarda; la tarjeta 00 se acepta aunque el registro falle.
 
 ## API
 
 | Método y ruta | Qué hace | Respuesta |
 |---|---|---|
-| `POST /api/visita` | Registra una visita. Cuerpo JSON `{"origen": "nfc"}` (también `qr` o `enlace`); se acepta como `text/plain` para que funcione con `sendBeacon` | `204` si se guardó; `400` si el origen no es válido |
+| `POST /api/visita` | Registra una visita. Cuerpo JSON `{"origen": "nfc", "tarjeta": "01"}` (origen `nfc`, `qr` o `enlace`; `tarjeta` opcional, por defecto `00`); se acepta como `text/plain` para que funcione con `sendBeacon` | `204` si se guardó; `400` si el origen no es válido o la tarjeta no está en el registro o está inactiva |
+| `POST /api/accion` | Registra un botón tocado en la página del negocio. Cuerpo `{"tarjeta": "01", "accion": "resena"}` (`resena`, `carta`, `whatsapp`, `instagram` o `contacto`), también como `text/plain` | `204` si se guardó; `400` si la tarjeta no está activa, no tiene negocio o su negocio no ofrece esa acción |
+| `GET /api/negocio/<id>` | Resumen para el panel del negocio: visitas y acciones de hoy (desde la medianoche en Chile) y de los últimos 7 días, por origen, por tarjeta y por acción, más las 10 lecturas más recientes entre visitas y acciones. Solo cuenta las tarjetas del negocio (no la 00) | `{"ok":true,"ahora":"…","desde":{"hoy":"…","semana":"…"},"negocio":{…},"tarjetas":[{"id":"01","etiqueta":"Mesón de caja","modo":"menu","activa":true}],"visitas":{"hoy":3,"semana":4,"origenes":{…},"tarjetas":{"01":3,"02":1}},"acciones":{"hoy":3,"semana":4,"acciones":{"resena":2,…},"tarjetas":{…}},"ultima":{…},"recientes":[{"tipo":"accion","fecha":"…","tarjeta":"02","detalle":"resena","dispositivo":"android"}]}`; `404` si el negocio no existe |
 | `GET /api/contador` | Totales por origen, total general, última visita y las 10 lecturas más recientes. `ahora` es la hora del servidor, para calcular "hace X s" sin depender del reloj del teléfono | `{"ok":true,"ahora":"…","total":4,"origenes":{"nfc":2,"qr":1,"enlace":1},"ultima":{"fecha":"…","origen":"enlace"},"recientes":[{"id":4,"fecha":"…","origen":"enlace","dispositivo":"android"}]}` |
 | `GET /api/salud` | Verifica que el Worker llega a la base | `{"ok":true,"base":"nfc-contador","visitas":0}` |
 
 Otros métodos responden `405`; otras rutas de `/api/`, `404`. El dispositivo se deduce del
 User-Agent y solo se guarda la categoría; no se guarda la IP ni el User-Agent completo.
+
+`/api/contador` sigue mostrando el total general de todas las tarjetas. La migración
+`0002_tarjetas_y_acciones.sql` agrega la columna `tarjeta` a `visitas` (las visitas anteriores
+quedan como `00`) y crea la tabla `acciones`. Es compatible con la versión anterior del Worker:
+si se aplica antes de desplegar, las visitas nuevas siguen entrando como tarjeta `00`.
 
 ## Estado
 
