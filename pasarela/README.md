@@ -21,6 +21,7 @@ de `workers.dev` sigue activo como respaldo).
 | `public/contador/` | Contador público en vivo: total, barras por origen y últimas lecturas; consulta la API cada 3 s |
 | `public/registro.json` | Registro de negocios y tarjetas: a dónde lleva cada tarjeta y en qué modo |
 | `public/aviso/` | Aviso para una tarjeta desconocida, inactiva o mal configurada (no se cuenta la visita) |
+| `public/panel/<negocio>/` | Panel del negocio en vivo (`/panel/cafe-alero/`): visitas de hoy y 7 días, reseñas, cómo llegaron, qué tocaron, por tarjeta y actividad reciente. Consulta `/api/negocio/<id>` cada 3 s (se pausa con la pestaña oculta). Público mientras dure la demo |
 | `public/l/negocio.css`, `negocio.js` | Estilo y comportamiento comunes de las páginas de un negocio: conservan la tarjeta al navegar, cuentan los botones y muestran la franja de prueba |
 | `public/l/cafe-alero/` | Café Alero (ficticio): ficha, `resena/` (reseña simulada), `carta/`, `externo/` (WhatsApp o Instagram simulados) y `cafe-alero.vcf` |
 | `public/estilo.css` | Estilo común (colores, tema claro y oscuro, Figtree) |
