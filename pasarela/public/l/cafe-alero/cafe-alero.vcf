@@ -1,0 +1,10 @@
+BEGIN:VCARD
+VERSION:3.0
+N:;Café Alero;;;
+FN:Café Alero
+ORG:Café Alero
+TITLE:Cafetería de especialidad
+ADR;TYPE=WORK:;;;Ñuñoa;Región Metropolitana;;Chile
+URL:https://nfc.quezito.net/l/cafe-alero/
+NOTE:Negocio ficticio de demostración de quezito.net. No es un local real.
+END:VCARD

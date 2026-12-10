@@ -1,0 +1,131 @@
+/* Estilo común de las páginas de un negocio (/l/<negocio>/...).
+   Cada página define --local (color del negocio) y --local-fondo (tono oscuro para el degradado).
+   Fondo oscuro siempre: es la ficha del local, no una página de quezito.net. */
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('/fuentes/figtree-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --fondo: #0f1312;
+  --boton: #151a19;
+  --borde: #29312f;
+  --texto: #eef2f0;
+  --suave: #a9b3af;
+  --tenue: #8b9692;
+  --quezito: #6cc0a6;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(120% 60% at 50% 0%, var(--local-fondo) 0%, var(--fondo) 65%) no-repeat var(--fondo);
+  color: var(--texto);
+  font: 16px/1.5 Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 40px 20px 24px;
+}
+
+a { color: inherit; }
+
+/* Encabezado del local */
+.local { text-align: center; }
+.logo {
+  width: 76px; height: 76px; margin: 0 auto 12px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--local); color: #fff;
+  font-weight: 800; font-size: 1.6rem; letter-spacing: .02em;
+}
+.local.chico .logo { width: 52px; height: 52px; font-size: 1.1rem; margin-bottom: 8px; }
+h1 { margin: 0; font-size: 1.65rem; line-height: 1.15; letter-spacing: -.02em; }
+.local.chico h1 { font-size: 1.25rem; }
+.giro { margin: 4px 0 0; color: var(--suave); font-size: .95rem; }
+
+/* Botones de acción */
+.acciones { display: grid; gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }
+.accion {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 54px; padding: 12px 16px;
+  border: 1px solid var(--borde); border-radius: 14px;
+  background: var(--boton); color: var(--texto);
+  font: inherit; font-weight: 600; text-decoration: none; text-align: left;
+  cursor: pointer;
+  transition: transform .08s ease, border-color .15s ease;
+}
+.accion:active { transform: scale(.985); }
+.accion:focus-visible { outline: 2px solid var(--quezito); outline-offset: 2px; }
+.accion svg { width: 22px; height: 22px; flex: none; }
+.accion span { flex: 1; }
+.accion::after { content: ''; width: 8px; height: 8px; flex: none; border: solid var(--tenue);
+                 border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.accion.principal { background: var(--local); border-color: var(--local); color: #fff; }
+.accion.principal::after { border-color: rgba(255, 255, 255, .8); }
+
+/* Bloques de contenido (reseña, carta, externo) */
+.bloque {
+  margin: 24px 0 0; padding: 20px 18px;
+  border: 1px solid var(--borde); border-radius: 16px;
+  background: var(--boton);
+}
+.bloque h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.bloque p { margin: 0; color: var(--suave); }
+.simulacion {
+  margin: 20px 0 0; padding: 10px 14px;
+  border-left: 3px solid var(--local);
+  border-radius: 0 10px 10px 0;
+  background: rgba(255, 255, 255, .04);
+  color: var(--suave); font-size: .88rem;
+}
+
+.boton {
+  display: block; width: 100%;
+  margin: 18px 0 0; padding: 14px 16px;
+  border: 0; border-radius: 12px;
+  background: var(--local); color: #fff;
+  font: inherit; font-weight: 700; text-align: center; text-decoration: none;
+  cursor: pointer;
+}
+.boton:disabled { opacity: .45; cursor: default; }
+.boton.secundario { background: transparent; border: 1px solid var(--borde); color: var(--texto); font-weight: 600; }
+
+.volver {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0 0 20px; color: var(--suave); font-size: .92rem; text-decoration: none;
+}
+.volver::before { content: ''; width: 7px; height: 7px; border: solid currentColor;
+                  border-width: 0 0 2px 2px; transform: rotate(45deg); }
+
+/* Pie */
+.powered { margin: 28px 0 0; text-align: center; font-size: .8rem; color: var(--tenue); }
+.powered b { color: var(--quezito); font-weight: 800; }
+.ficticio {
+  padding: 8px 16px; text-align: center;
+  background: var(--boton); border-top: 1px solid var(--borde);
+  color: var(--tenue); font-size: .75rem;
+}
+
+/* Franja de prueba: solo con ?debug */
+.prueba {
+  margin: 16px 0 0; padding: 8px 12px; border-radius: 10px;
+  background: rgba(108, 192, 166, .1); color: var(--quezito);
+  font-size: .8rem; text-align: center;
+}
+.prueba[hidden] { display: none; }
