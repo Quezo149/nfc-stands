@@ -6,11 +6,18 @@
       "color": "#8a5a3b",
       "ficticio": true,
       "acciones": ["resena", "carta", "whatsapp", "instagram", "contacto"]
+    },
+    "dental-puerto-blanco": {
+      "nombre": "Clínica Dental Puerto Blanco",
+      "giro": "Odontología general y estética · Providencia",
+      "color": "#2a6f97",
+      "ficticio": true,
+      "acciones": ["resena", "whatsapp", "carta", "instagram"]
     }
   },
   "tarjetas": {
     "00": { "negocio": null, "modo": "prototipo", "etiqueta": "Tarjeta del prototipo", "activa": true },
-    "01": { "negocio": "cafe-alero", "modo": "menu", "etiqueta": "Mesón de caja", "activa": true },
-    "02": { "negocio": "cafe-alero", "modo": "directo", "etiqueta": "Mesa", "accion": "resena", "activa": true }
+    "01": { "negocio": "dental-puerto-blanco", "modo": "menu", "etiqueta": "Recepción", "activa": true },
+    "02": { "negocio": "dental-puerto-blanco", "modo": "directo", "etiqueta": "Sala de espera", "accion": "resena", "activa": true }
   }
 }

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1312">
+<title>Clínica Dental Puerto Blanco</title>
+<link rel="preload" href="/fuentes/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/l/negocio.css">
+<style>
+  :root { --local: #2a6f97; --local-fondo: #13232d; }
+  .bloque { text-align: center; }
+  .icono { width: 56px; height: 56px; margin: 0 auto 12px; display: grid; place-items: center;
+           border-radius: 50%; border: 1px solid var(--borde); color: var(--texto); }
+  .icono svg { width: 26px; height: 26px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="volver" data-ruta="/l/dental-puerto-blanco/" href="/l/dental-puerto-blanco/">Clínica Dental Puerto Blanco</a>
+
+  <header class="local chico">
+    <div class="logo" aria-hidden="true">PB</div>
+    <h1>Clínica Dental Puerto Blanco</h1>
+    <p class="giro">Odontología general y estética · Providencia</p>
+  </header>
+
+  <section class="bloque">
+    <div class="icono" id="icono" aria-hidden="true"></div>
+    <h2 id="titulo">Aquí se abriría otra aplicación</h2>
+    <p id="detalle">Con una clínica real, este botón te lleva directo a su canal de contacto.</p>
+    <a class="boton secundario" data-ruta="/l/dental-puerto-blanco/" href="/l/dental-puerto-blanco/">Volver a la clínica</a>
+  </section>
+
+  <p class="simulacion">Simulación: esta clínica es ficticia y no tiene cuentas reales.</p>
+
+  <p class="prueba" id="prueba" hidden></p>
+  <p class="powered">Powered by <b>quezito.net</b></p>
+</main>
+<footer class="ficticio">Negocio ficticio de demostración</footer>
+<script src="/l/negocio.js"></script>
+<script>
+(function () {
+  var DESTINOS = {
+    whatsapp: {
+      titulo: 'Aquí se abriría WhatsApp para agendar',
+      detalle: 'Con una clínica real, este botón abre una conversación con recepción, con un mensaje ya escrito para pedir hora.',
+      icono: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg>'
+    },
+    instagram: {
+      titulo: 'Aquí se abriría Instagram',
+      detalle: 'Con una clínica real, este botón abre su perfil en Instagram.',
+      icono: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.5"/></svg>'
+    }
+  };
+  var a = new URLSearchParams(location.search).get('a');
+  var destino = Object.prototype.hasOwnProperty.call(DESTINOS, a) ? DESTINOS[a] : null;
+  if (!destino) return;
+  document.getElementById('titulo').textContent = destino.titulo;
+  document.getElementById('detalle').textContent = destino.detalle;
+  document.getElementById('icono').innerHTML = destino.icono; // texto fijo de esta página, no viene de la URL
+})();
+</script>
+</body>
+</html>
