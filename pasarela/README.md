@@ -28,8 +28,8 @@ de `workers.dev` sigue activo como respaldo).
 | `public/fuentes/` | Figtree vendorizada (licencia OFL en `OFL.txt`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
 | `sql/` | Consultas de mantenimiento (vaciar el contador) |
-| `scripts/generar-qr.cjs` | Genera el QR de la pasarela con `vendor/qrcode.js` |
-| `qr/` | QR listo para imprimir: `pasarela-qr.svg` (vectorial) y `pasarela-qr.png` (1200 px) |
+| `scripts/generar-qr.cjs` | Genera los QR de la pasarela con `vendor/qrcode.js` |
+| `qr/` | QR listos para imprimir, en SVG (vectorial) y PNG (1200 px): `pasarela-qr` (`/t/?s=q`, prototipo) y `cafe-alero-01-qr` (`/t/?c=01&s=q`, stand de Café Alero) |
 
 ## Comandos
 
@@ -41,7 +41,9 @@ npm run db:migrar         # aplica migraciones pendientes en la base remota
 npm run dev               # servidor local (usa una base D1 local)
 npm run db:migrar-local   # aplica migraciones en la base local
 npm run db:vaciar         # deja el contador remoto en cero (borra todas las visitas)
-npm run qr                # regenera el QR (SVG y PNG; el PNG requiere rsvg-convert)
+npm run db:vaciar-demo    # deja el panel de Café Alero en cero (borra visitas y acciones de las tarjetas 01 y 02, no la 00)
+npm run db:vaciar-demo-local  # lo mismo en la base local
+npm run qr                # regenera los QR (SVG y PNG; el PNG requiere rsvg-convert)
 ```
 
 `package.json` autoriza (`allowScripts`) los scripts de instalación de `workerd` y `esbuild`,
@@ -107,6 +109,19 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 - Si el registro no responde en 1,5 s o falla, la visita se cuenta igual y se sigue a `/destino/`.
 - El filtro de 10 segundos es por tarjeta: leer la 01 y enseguida la 02 cuenta las dos.
 - `c` tolera mayúsculas y signos pegados al final, igual que `s`.
+
+### Grabar las tarjetas de la demo
+
+| Tarjeta | URL a grabar | QR |
+|---|---|---|
+| 01 · Mesón de caja | `https://nfc.quezito.net/t/?c=01&s=n` | `qr/cafe-alero-01-qr` (`…/t/?c=01&s=q`, versión 4, 33 × 33 módulos, corrección Q) |
+| 02 · Mesa | `https://nfc.quezito.net/t/?c=02&s=n` | (sin QR) |
+
+- Escribir la URL a mano en NFC Tools (registro URL), sin copiarla de la barra del navegador.
+- No bloquear los chips. Anotar el número a mano en el reverso.
+- El QR, al menos 3 × 3 cm y con su margen blanco intacto.
+- Probar cada una desde el S22 con Samsung Internet y con Chrome. Con `&debug` al final de la
+  URL (solo para probar, no se graba) la ficha muestra la tarjeta y el origen.
 - El aviso a la API incluye la tarjeta (`{"origen": "nfc", "tarjeta": "01"}`). La API la
   valida contra el registro y la guarda; la tarjeta 00 se acepta aunque el registro falle.
 
