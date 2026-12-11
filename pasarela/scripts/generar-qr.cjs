@@ -12,8 +12,8 @@ const qrcode = require('../../vendor/qrcode.js');
 const QRS = [
   { archivo: 'pasarela-qr', url: 'https://nfc.quezito.net/t/?s=q',
     titulo: 'QR de la pasarela' },                                   // tarjeta 00 (prototipo)
-  { archivo: 'cafe-alero-01-qr', url: 'https://nfc.quezito.net/t/?c=01&s=q',
-    titulo: 'QR del stand de Café Alero (tarjeta 01, negocio ficticio)' },
+  { archivo: 'tarjeta-01-qr', url: 'https://nfc.quezito.net/t/?c=01&s=q',
+    titulo: 'QR del stand de la tarjeta 01 (Recepción, Clínica Dental Puerto Blanco, negocio ficticio)' },
 ];
 const CORRECCION = 'Q';   // ~25 % de recuperación: aguanta rayas o un stand algo gastado
 const MARGEN = 4;         // zona silenciosa mínima del estándar, en módulos

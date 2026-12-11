@@ -15,6 +15,8 @@ de `workers.dev` sigue activo como respaldo).
 | `src/index.js` | Worker: envía `/api/*` a la API; lo demás lo sirven los archivos de `public/` |
 | `src/api.js` | API de conteo |
 | `src/registro.js` | Lee `public/registro.json` (vía `env.ASSETS`) para validar tarjetas, negocios y acciones |
+| `src/plantillas.js` | Registro versión 2: catálogo de tipos de botón, botones de un negocio con plantilla y validación del registro |
+| `registro-pruebas.json` | Lo que el entorno de pruebas agrega al registro de producción: plantillas, catálogo de botones, contenidos, negocios de prueba y tarjetas 10 a 19. No se publica en producción |
 | `src/dispositivo.js` | Clasifica el User-Agent en android, iphone, computador u otro |
 | `public/t/` | Pasarela: cuenta la visita con `sendBeacon` y salta al destino con `location.replace` |
 | `public/destino/` | Página de llegada: muestra el origen (NFC, QR o enlace) y si la visita se contó |
@@ -30,7 +32,10 @@ de `workers.dev` sigue activo como respaldo).
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
 | `sql/` | Consultas de mantenimiento (vaciar el contador) |
 | `scripts/generar-qr.cjs` | Genera los QR de la pasarela con `vendor/qrcode.js` |
-| `qr/` | QR listos para imprimir, en SVG (vectorial) y PNG (1200 px): `pasarela-qr` (`/t/?s=q`, prototipo) y `cafe-alero-01-qr` (`/t/?c=01&s=q`, stand de la tarjeta 01; el nombre del archivo es de cuando la 01 era de Café Alero, la URL sirve para cualquier negocio) |
+| `scripts/validar.js` | Valida el registro de producción y el combinado de pruebas; con `--armar-pruebas` arma `dist-pruebas/` |
+| `scripts/validar.test.js` | Pruebas del validador con errores puestos a propósito (`npm test`) |
+| `scripts/verificar-01.cjs` | Verifica que la tarjeta 01 siga igual, en local y en producción |
+| `qr/` | QR listos para imprimir, en SVG (vectorial) y PNG (1200 px): `pasarela-qr` (`/t/?s=q`, prototipo) y `tarjeta-01-qr` (`/t/?c=01&s=q`, stand de la tarjeta 01) |
 
 ## Comandos
 
@@ -58,14 +63,31 @@ rutas que producción, pero nada de lo que se haga ahí toca `nfc.quezito.net` n
 definido como `env.pruebas` en `wrangler.jsonc`.
 
 ```
-npm run deploy:pruebas      # publica en pruebas (no corre la verificación de la tarjeta 01)
+npm run deploy:pruebas      # valida, arma dist-pruebas/ y publica en pruebas (sin verificar la tarjeta 01)
 npm run db:migrar:pruebas   # aplica migraciones en nfc-pruebas
 npm run db:vaciar:pruebas   # borra todas las visitas y acciones de nfc-pruebas
 ```
 
+Pruebas publica `dist-pruebas/`: una copia de `public/` cuyo `registro.json` es el de producción
+más `registro-pruebas.json`. Las entradas de producción (tarjetas 00, 01 y 02, la clínica y el
+café) no se pueden reemplazar desde ahí.
+
 Las tarjetas `10` a `19` son para probar plantillas y solo existen en el entorno de pruebas.
 Para probar desde el teléfono basta abrir `<pruebas>.workers.dev/t/?c=10&s=n`. Si se graba una
 tarjeta en blanco con una URL de pruebas, no se bloquea nunca.
+
+### Validar el registro
+
+```
+npm run validar   # valida public/registro.json y el registro combinado de pruebas
+npm test          # pruebas del validador (rompen el registro a propósito)
+```
+
+`npm run deploy` y `npm run deploy:pruebas` validan antes de publicar: si hay errores, no
+se despliega. Revisa claves mal escritas, plantillas y botones que no existen, los datos que
+necesita cada tipo de botón (por ejemplo `datos.whatsapp` para uno de tipo `whatsapp`),
+colores `#rrggbb` (avisa si tienen poco contraste con texto blanco), precios en pesos como
+enteros, y que ninguna tarjeta apunte a un negocio, acción o botón inexistente.
 
 **Tarjeta 01:** está bloqueada (su URL es permanente) y la tiene un cliente. `npm run deploy`
 corre `scripts/verificar-01.cjs` antes de publicar: si la entrada `"01"` de `registro.json`
@@ -109,6 +131,32 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 | `menu` | Ficha del negocio: `/l/<negocio>/?c=01&s=n` |
 | `directo` | La acción de la tarjeta: `resena` y `carta` a `/l/<negocio>/<accion>/`, `whatsapp` e `instagram` a `/l/<negocio>/externo/?a=…`, `contacto` a la ficha |
 
+### Registro versión 2: plantillas por negocio (solo en pruebas por ahora)
+
+`registro-pruebas.json` usa el formato nuevo. Una **plantilla** define los botones típicos de un
+rubro, en orden (`restoran`, `peluqueria`, `clinica`, `cafeteria`). Un negocio con `"plantilla"`
+solo declara lo que cambia: nombre, giro, color, `ficticio`, `datos` (`place_id`, `whatsapp`,
+`instagram`, `mapa`, `telefono`…), ajustes de algunos `botones` (texto, mensaje, tipo, contenido o
+url) y, si quiere, su propio `orden`. Los textos y tipos por defecto de cada botón están en el
+catálogo `botones` del registro, y las cartas y listas de servicios en `contenidos`.
+
+| Tipo de botón | Necesita |
+|---|---|
+| `resena` | `datos.place_id` |
+| `contenido` | `contenido`: id de un bloque de `contenidos` |
+| `whatsapp` | `datos.whatsapp` (dígitos con código de país); `mensaje` opcional |
+| `enlace` | `url` con https |
+| `instagram` | `datos.instagram` (usuario sin @) |
+| `mapa` | `datos.mapa` con https |
+| `llamar` | `datos.telefono` |
+| `contacto` | `datos.telefono` o `datos.whatsapp` |
+
+En modo directo, una tarjeta de un negocio con plantilla usa `"boton"` en vez de `"accion"`. Los
+negocios sin plantilla (la clínica de la tarjeta 01 y el café) conservan el formato anterior y sus
+páginas en `/l/`. Negocios de prueba: Fogón Sur (tarjeta 10), Navaja & Peine (11) y
+`dental-plantilla` (12, la clínica rehecha con la plantilla). Las tres tarjetas están inactivas
+hasta que exista la ficha genérica `/n/` (paso 3 del plan).
+
 ### Páginas del negocio
 
 - Cada botón de la ficha avisa a `/api/accion` con `sendBeacon` y sigue a su página
@@ -141,7 +189,7 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 
 | Tarjeta | URL a grabar | QR |
 |---|---|---|
-| 01 · Recepción | `https://nfc.quezito.net/t/?c=01&s=n` | `qr/cafe-alero-01-qr` (`…/t/?c=01&s=q`, versión 4, 33 × 33 módulos, corrección Q) |
+| 01 · Recepción | `https://nfc.quezito.net/t/?c=01&s=n` | `qr/tarjeta-01-qr` (`…/t/?c=01&s=q`, versión 4, 33 × 33 módulos, corrección Q) |
 | 02 · Sala de espera | `https://nfc.quezito.net/t/?c=02&s=n` | (sin QR) |
 
 - Escribir la URL a mano en NFC Tools (registro URL), sin copiarla de la barra del navegador.

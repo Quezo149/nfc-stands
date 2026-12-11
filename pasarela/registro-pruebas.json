@@ -1,0 +1,130 @@
+{
+  "version": 2,
+  "botones": {
+    "resena":    { "tipo": "resena",    "texto": "Dejar reseña en Google" },
+    "carta":     { "tipo": "contenido", "texto": "Ver la carta" },
+    "servicios": { "tipo": "contenido", "texto": "Servicios y valores" },
+    "reservar":  { "tipo": "whatsapp",  "texto": "Reservar mesa" },
+    "agendar":   { "tipo": "whatsapp",  "texto": "Agendar hora" },
+    "whatsapp":  { "tipo": "whatsapp",  "texto": "Escríbenos por WhatsApp" },
+    "instagram": { "tipo": "instagram", "texto": "Instagram" },
+    "ubicacion": { "tipo": "mapa",      "texto": "Cómo llegar" },
+    "llamar":    { "tipo": "llamar",    "texto": "Llamar" },
+    "contacto":  { "tipo": "contacto",  "texto": "Guardar contacto" }
+  },
+  "plantillas": {
+    "restoran":   { "botones": ["carta", "reservar", "resena", "ubicacion", "instagram"] },
+    "peluqueria": { "botones": ["agendar", "servicios", "whatsapp", "resena", "instagram"] },
+    "clinica":    { "botones": ["resena", "agendar", "servicios", "instagram"] },
+    "cafeteria":  { "botones": ["resena", "carta", "whatsapp", "instagram", "contacto"] }
+  },
+  "contenidos": {
+    "carta-fogon": {
+      "titulo": "Carta",
+      "nota": "Precios de ejemplo. Con un restorán real, la carta se actualiza sin cambiar las tarjetas ni el QR.",
+      "secciones": [
+        { "nombre": "Entradas", "items": [
+          { "nombre": "Empanada de pino", "detalle": "Horno de barro", "precio": 3200 },
+          { "nombre": "Provoleta", "detalle": "Orégano y ají de color", "precio": 6900 }
+        ] },
+        { "nombre": "Parrilla", "items": [
+          { "nombre": "Lomo vetado 300 g", "detalle": "Con papas rústicas", "precio": 15900 },
+          { "nombre": "Costillar de cerdo", "detalle": "Glaseado de merkén", "precio": 13900 },
+          { "nombre": "Parrillada para dos", "detalle": "Lomo, longaniza, pollo y prieta", "precio": 29900 }
+        ] },
+        { "nombre": "Postres", "items": [
+          { "nombre": "Leche asada", "precio": 3900 }
+        ] },
+        { "nombre": "Bebidas", "items": [
+          { "nombre": "Limonada menta jengibre", "precio": 3500 }
+        ] }
+      ]
+    },
+    "servicios-navaja": {
+      "titulo": "Servicios",
+      "nota": "Valores de ejemplo.",
+      "secciones": [
+        { "nombre": "Peluquería y barbería", "items": [
+          { "nombre": "Corte de pelo", "detalle": "30 min", "precio": 12000 },
+          { "nombre": "Corte + barba", "detalle": "45 min", "precio": 17000 },
+          { "nombre": "Perfilado de barba", "detalle": "20 min", "precio": 8000 },
+          { "nombre": "Color", "detalle": "90 min", "precio": 35000 }
+        ] }
+      ]
+    },
+    "servicios-dental": {
+      "titulo": "Servicios y valores",
+      "nota": "Valores de ejemplo. Con una clínica real, los servicios se actualizan sin cambiar las tarjetas ni el QR.",
+      "secciones": [
+        { "nombre": "Atención general", "items": [
+          { "nombre": "Evaluación y diagnóstico", "detalle": "Revisión completa y plan de tratamiento", "precio": 25000 },
+          { "nombre": "Limpieza dental", "detalle": "Destartraje y pulido", "precio": 45000 },
+          { "nombre": "Tapadura de resina", "detalle": "Por pieza", "precio": 45000, "desde": true },
+          { "nombre": "Urgencia dental", "detalle": "Atención el mismo día", "precio": 35000 }
+        ] },
+        { "nombre": "Estética y ortodoncia", "items": [
+          { "nombre": "Blanqueamiento", "detalle": "En clínica, una sesión", "precio": 180000 },
+          { "nombre": "Evaluación de ortodoncia", "detalle": "Incluye radiografía panorámica", "precio": 30000 }
+        ] }
+      ]
+    }
+  },
+  "negocios": {
+    "fogon-sur": {
+      "plantilla": "restoran",
+      "nombre": "Fogón Sur",
+      "giro": "Restorán y parrilla · La Florida",
+      "color": "#b3401f",
+      "ficticio": true,
+      "datos": {
+        "whatsapp": "56900000000",
+        "instagram": "fogonsur.demo",
+        "place_id": "SIMULADO",
+        "mapa": "https://maps.example/fogon-sur"
+      },
+      "botones": {
+        "reservar": { "mensaje": "Hola, quiero reservar una mesa para hoy" },
+        "carta": { "contenido": "carta-fogon" }
+      },
+      "orden": ["carta", "reservar", "resena", "ubicacion"]
+    },
+    "navaja-peine": {
+      "plantilla": "peluqueria",
+      "nombre": "Navaja & Peine",
+      "giro": "Peluquería y barbería · Providencia",
+      "color": "#2d4f6b",
+      "ficticio": true,
+      "datos": {
+        "whatsapp": "56900000000",
+        "instagram": "navajaypeine.demo",
+        "place_id": "SIMULADO"
+      },
+      "botones": {
+        "agendar": { "tipo": "enlace", "texto": "Agendar hora en línea", "url": "https://reservas.example/navaja-peine" },
+        "servicios": { "contenido": "servicios-navaja" }
+      }
+    },
+    "dental-plantilla": {
+      "plantilla": "clinica",
+      "nombre": "Clínica Dental Puerto Blanco",
+      "giro": "Odontología general y estética · Providencia",
+      "color": "#2a6f97",
+      "ficticio": true,
+      "datos": {
+        "whatsapp": "56900000000",
+        "instagram": "dentalpuertoblanco.demo",
+        "place_id": "SIMULADO"
+      },
+      "botones": {
+        "agendar": { "texto": "Agendar hora por WhatsApp", "mensaje": "Hola, quiero agendar una hora" },
+        "servicios": { "contenido": "servicios-dental" }
+      },
+      "orden": ["resena", "agendar", "servicios", "instagram"]
+    }
+  },
+  "tarjetas": {
+    "10": { "negocio": "fogon-sur", "modo": "menu", "etiqueta": "Mesa 4", "activa": false },
+    "11": { "negocio": "navaja-peine", "modo": "directo", "boton": "agendar", "etiqueta": "Recepción", "activa": false },
+    "12": { "negocio": "dental-plantilla", "modo": "menu", "etiqueta": "Recepción (plantilla)", "activa": false }
+  }
+}
