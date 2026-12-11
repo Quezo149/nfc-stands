@@ -29,5 +29,31 @@
     }
   ],
 
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  // Entorno de pruebas (plan de plantillas por negocio): otro Worker y otra base,
+  // solo en workers.dev, sin dominio personalizado. Nada de lo que se haga aquí toca
+  // nfc.quezito.net ni sus datos. Se publica con npm run deploy:pruebas.
+  // routes y d1_databases no se heredan del nivel superior: se definen aquí.
+  "env": {
+    "pruebas": {
+      "name": "nfc-pasarela-pruebas",
+      "routes": [],
+      "workers_dev": true,
+      "assets": {
+        "directory": "./public",
+        "binding": "ASSETS",
+        "run_worker_first": ["/api/*"]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "nfc-pruebas",
+          "database_id": "43011654-3ca7-4715-afac-8fc0e8c9440c",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "observability": { "enabled": true }
+    }
+  }
 }

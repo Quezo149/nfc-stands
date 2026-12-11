@@ -48,7 +48,24 @@ npm run qr                # regenera los QR (SVG y PNG; el PNG requiere rsvg-con
 ```
 
 **La base de producción tiene datos reales** (evento del 10 y 11 de diciembre de 2026, tarjeta 01):
-no hay comandos para vaciarla. Los vaciados son solo locales.
+no hay comandos para vaciarla. Los vaciados son solo locales o del entorno de pruebas.
+
+### Entorno de pruebas
+
+Un segundo Worker, `nfc-pasarela-pruebas`, con su propia base D1 `nfc-pruebas`, publicado solo
+en su dirección de `workers.dev` (sin dominio personalizado). Usa el mismo código y las mismas
+rutas que producción, pero nada de lo que se haga ahí toca `nfc.quezito.net` ni sus datos. Está
+definido como `env.pruebas` en `wrangler.jsonc`.
+
+```
+npm run deploy:pruebas      # publica en pruebas (no corre la verificación de la tarjeta 01)
+npm run db:migrar:pruebas   # aplica migraciones en nfc-pruebas
+npm run db:vaciar:pruebas   # borra todas las visitas y acciones de nfc-pruebas
+```
+
+Las tarjetas `10` a `19` son para probar plantillas y solo existen en el entorno de pruebas.
+Para probar desde el teléfono basta abrir `<pruebas>.workers.dev/t/?c=10&s=n`. Si se graba una
+tarjeta en blanco con una URL de pruebas, no se bloquea nunca.
 
 **Tarjeta 01:** está bloqueada (su URL es permanente) y la tiene un cliente. `npm run deploy`
 corre `scripts/verificar-01.cjs` antes de publicar: si la entrada `"01"` de `registro.json`
