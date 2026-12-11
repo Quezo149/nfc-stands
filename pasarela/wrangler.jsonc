@@ -40,8 +40,10 @@
       "name": "nfc-pasarela-pruebas",
       "routes": [],
       "workers_dev": true,
+      // dist-pruebas/ la arma npm run deploy:pruebas: copia de public/ con el registro
+      // combinado (producción + registro-pruebas.json). No se sube al repo.
       "assets": {
-        "directory": "./public",
+        "directory": "./dist-pruebas",
         "binding": "ASSETS",
         "run_worker_first": ["/api/*"]
       },
