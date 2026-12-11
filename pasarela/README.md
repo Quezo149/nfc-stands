@@ -37,15 +37,24 @@ de `workers.dev` sigue activo como respaldo).
 Desde esta carpeta, con `npm install` hecho y la sesión de `npx wrangler login` iniciada:
 
 ```
-npm run deploy            # publica el Worker y los archivos estáticos
+npm run deploy            # verifica la tarjeta 01, publica el Worker y vuelve a verificar en producción
+npm run verificar:01      # verifica la tarjeta 01 en los archivos locales y en producción (no escribe nada)
 npm run db:migrar         # aplica migraciones pendientes en la base remota
 npm run dev               # servidor local (usa una base D1 local)
 npm run db:migrar-local   # aplica migraciones en la base local
-npm run db:vaciar         # deja el contador remoto en cero (borra todas las visitas)
-npm run db:vaciar-demo    # deja en cero el panel del negocio de las tarjetas de la demo (borra visitas y acciones de las tarjetas 01 y 02, no la 00)
-npm run db:vaciar-demo-local  # lo mismo en la base local
+npm run db:vaciar-local       # deja el contador local en cero (borra todas las visitas)
+npm run db:vaciar-demo-local  # borra visitas y acciones de las tarjetas 01 y 02 en la base local
 npm run qr                # regenera los QR (SVG y PNG; el PNG requiere rsvg-convert)
 ```
+
+**La base de producción tiene datos reales** (evento del 10 y 11 de diciembre de 2026, tarjeta 01):
+no hay comandos para vaciarla. Los vaciados son solo locales.
+
+**Tarjeta 01:** está bloqueada (su URL es permanente) y la tiene un cliente. `npm run deploy`
+corre `scripts/verificar-01.cjs` antes de publicar: si la entrada `"01"` de `registro.json`
+cambió o la ficha `/l/dental-puerto-blanco/` no tiene sus 4 botones, no se despliega. Después
+de publicar lo comprueba en producción. Para la API envía un aviso inválido que se rechaza sin
+guardar nada.
 
 `package.json` autoriza (`allowScripts`) los scripts de instalación de `workerd` y `esbuild`,
 que `wrangler dev` necesita para correr en local.
