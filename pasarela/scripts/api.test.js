@@ -28,8 +28,15 @@ function entorno() {
     escrituras,
     ASSETS: {
       fetch: async (req) => {
-        assert.equal(new URL(req.url).pathname, '/registro.json');
-        return new Response(JSON.stringify(PRUEBAS), { headers: { 'content-type': 'application/json' } });
+        const ruta = new URL(req.url).pathname;
+        if (ruta === '/registro.json') {
+          return new Response(JSON.stringify(PRUEBAS), { headers: { 'content-type': 'application/json' } });
+        }
+        // Ficha propia de un negocio sin plantilla (el panel lee de ahí los textos de los botones).
+        const ficha = ruta.match(/^\/l\/([a-z0-9-]+)\/$/);
+        assert.ok(ficha, `ruta inesperada ${ruta}`);
+        const archivo = path.join(RAIZ, 'public', 'l', ficha[1], 'index.html');
+        return fs.existsSync(archivo) ? new Response(fs.readFileSync(archivo, 'utf8')) : new Response('', { status: 404 });
       },
     },
     DB: {
@@ -133,7 +140,8 @@ async function resumen(id) {
 test('resumen de la clínica (panel de la tarjeta 01): mismas claves y conteos que antes', async () => {
   const { estado, datos } = await resumen('dental-puerto-blanco');
   assert.equal(estado, 200);
-  assert.deepEqual(Object.keys(datos), ['ok', 'ahora', 'desde', 'negocio', 'tarjetas', 'visitas', 'acciones', 'ultima', 'recientes']);
+  // Desde que la clínica usa el panel genérico se agrega "botones"; lo demás no cambia.
+  assert.deepEqual(Object.keys(datos), ['ok', 'ahora', 'desde', 'negocio', 'tarjetas', 'visitas', 'acciones', 'ultima', 'recientes', 'botones']);
   assert.deepEqual(datos.negocio, {
     id: 'dental-puerto-blanco', nombre: 'Clínica Dental Puerto Blanco',
     giro: 'Odontología general y estética · Providencia', color: '#2a6f97', ficticio: true,
@@ -159,4 +167,17 @@ test('resumen de un negocio con plantilla: botones con texto y tipo, en orden', 
   ]);
   assert.deepEqual(Object.keys(datos.acciones.acciones), ['carta', 'reservar', 'resena', 'ubicacion']);
   assert.deepEqual(datos.tarjetas.map((t) => t.id), ['10']);
+});
+
+test('resumen de la clínica: los botones llevan los mismos textos de su ficha, en orden', async () => {
+  const { datos } = await resumen('dental-puerto-blanco');
+  assert.deepEqual(datos.botones, [
+    { id: 'resena', texto: 'Dejar reseña en Google', tipo: 'resena' },
+    { id: 'whatsapp', texto: 'Agendar hora por WhatsApp', tipo: 'whatsapp' },
+    { id: 'carta', texto: 'Servicios y valores', tipo: 'contenido' },
+    { id: 'instagram', texto: 'Instagram', tipo: 'instagram' },
+  ]);
+  const cafe = await resumen('cafe-alero');
+  assert.deepEqual(cafe.datos.botones.map((b) => b.texto),
+    ['Dejar reseña en Google', 'Ver la carta', 'Escríbenos por WhatsApp', 'Instagram', 'Guardar contacto']);
 });

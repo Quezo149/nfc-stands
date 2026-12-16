@@ -20,6 +20,7 @@ const TARJETA = '01';
 const ENTRADA_01 = { negocio: 'dental-puerto-blanco', modo: 'menu', etiqueta: 'Recepción', activa: true };
 const FICHA = '/l/dental-puerto-blanco/';
 const BOTONES = ['resena', 'whatsapp', 'carta', 'instagram'];   // en este orden, sin contacto
+const TEXTOS = ['Dejar reseña en Google', 'Agendar hora por WhatsApp', 'Servicios y valores', 'Instagram'];
 
 let fallas = 0;
 function revisar(ok, texto, detalle) {
@@ -53,6 +54,9 @@ function revisarFicha(html, donde) {
           `${donde}: la ficha tiene sus 4 botones en orden (${BOTONES.join(', ')})`,
           `botones encontrados: ${JSON.stringify(botones)}`);
   revisar(html.includes('Clínica Dental Puerto Blanco'), `${donde}: la ficha es la de la clínica`);
+  const textos = [...html.matchAll(/<span>([^<]+)<\/span><\/a><\/li>/g)].map((m) => m[1].trim());
+  revisar(JSON.stringify(textos) === JSON.stringify(TEXTOS), `${donde}: los botones de la ficha dicen ${TEXTOS.join(', ')}`,
+          `textos encontrados: ${JSON.stringify(textos)}`);
 }
 
 function local() {
@@ -99,12 +103,15 @@ async function produccion() {
   if (v) revisar(v.status === 400, 'produccion: /api/visita responde (aviso de verificación rechazado, sin guardar)',
                  `respondió ${v.status}`);
 
-  // El panel propio de la clínica (desde el paso 5, /panel/* pasa por el Worker antes de servirlo).
+  // Panel de la clínica: el propio (hasta el paso 6) o el genérico (después). Ambos sirven.
   const p = await pedir(`/panel/${ENTRADA_01.negocio}/`);
   if (p) {
     const html = await p.text();
-    revisar(p.status === 200 && html.includes('<h1 id="nombre">Clínica Dental Puerto Blanco</h1>') && html.includes("carta: 'Servicios'"),
-            `produccion: /panel/${ENTRADA_01.negocio}/ es el panel propio de la clínica`, `respondió ${p.status}`);
+    const propio = html.includes('<h1 id="nombre">Clínica Dental Puerto Blanco</h1>');
+    const generico = html.includes('Panel genérico de todos los negocios del registro');
+    revisar(p.status === 200 && (propio || generico),
+            `produccion: /panel/${ENTRADA_01.negocio}/ responde con el panel de la clínica (${generico ? 'genérico' : 'propio'})`,
+            `respondió ${p.status}`);
   }
 
   const n = await pedir(`/api/negocio/${ENTRADA_01.negocio}`);
@@ -114,6 +121,11 @@ async function produccion() {
     const t01 = datos && Array.isArray(datos.tarjetas) && datos.tarjetas.find((x) => x.id === TARJETA);
     revisar(n.status === 200 && t01 && t01.activa === true,
             `produccion: el panel de la clínica incluye la tarjeta ${TARJETA} activa`, `respondió ${n.status}`);
+    // Con el panel genérico, la API entrega los textos de los botones: los mismos de la ficha.
+    if (datos && Array.isArray(datos.botones)) {
+      revisar(JSON.stringify(datos.botones.map((b) => b.texto)) === JSON.stringify(TEXTOS),
+              'produccion: el panel muestra los textos de los 4 botones de la ficha', JSON.stringify(datos.botones));
+    }
   }
 }
 
