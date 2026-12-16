@@ -170,6 +170,41 @@ function medianocheChile(ahora, diasAtras = 0) {
 
 const ceros = (claves) => Object.fromEntries(claves.map((c) => [c, 0]));
 
+// Negocios sin plantilla (la clínica y el café): sus botones no tienen texto en el registro.
+// El panel muestra los mismos textos de su ficha propia (/l/<negocio>/), leídos de su HTML,
+// así no hay que tocar el registro ni la ficha. Si no se puede leer, quedan textos genéricos.
+const TIPO_V1 = { resena: 'resena', carta: 'contenido', whatsapp: 'whatsapp', instagram: 'instagram', contacto: 'contacto' };
+const TEXTO_V1 = { resena: 'Reseña', carta: 'Carta', whatsapp: 'WhatsApp', instagram: 'Instagram', contacto: 'Contacto' };
+const VIGENCIA_TEXTOS_MS = 30_000;
+const textosGuardados = new Map();
+
+export function textosDeFicha(html) {
+  const textos = {};
+  const enlaces = html.matchAll(/<a class="accion[^"]*" data-accion="([a-z]+)"[^>]*>[\s\S]*?<span>([^<]+)<\/span><\/a>/g);
+  for (const [, accion, texto] of enlaces) if (!(accion in textos)) textos[accion] = texto.trim();
+  return textos;
+}
+
+async function botonesV1(env, urlBase, id, acciones) {
+  let guardado = textosGuardados.get(id);
+  if (!guardado || Date.now() - guardado.en > VIGENCIA_TEXTOS_MS) {
+    let textos = {};
+    try {
+      const r = await env.ASSETS.fetch(new Request(new URL(`/l/${id}/`, urlBase)));
+      if (r.ok) textos = textosDeFicha(await r.text());
+    } catch (e) {
+      console.error('Panel: no se pudo leer la ficha', id, e);
+    }
+    guardado = { textos, en: Date.now() };
+    textosGuardados.set(id, guardado);
+  }
+  return acciones.map((a) => ({
+    id: a,
+    texto: Object.prototype.hasOwnProperty.call(guardado.textos, a) ? guardado.textos[a] : TEXTO_V1[a],
+    tipo: TIPO_V1[a],
+  }));
+}
+
 async function leerNegocio(request, env, id) {
   const registro = await leerRegistro(env, request.url);
   const local = negocio(registro, id);
@@ -181,12 +216,13 @@ async function leerNegocio(request, env, id) {
   const tarjetas = tarjetasDeNegocio(registro, id).filter(idValido);
   // Con plantilla: los botones visibles del negocio. Sin plantilla: sus acciones de la versión 1.
   const conPlantilla = esNegocioV2(local);
+  const acciones = conPlantilla
+    ? botonesDeNegocio(registro, id).map((b) => b.id)
+    : (local.acciones || []).filter((a) => ACCIONES.includes(a));
+  // Textos y tipos de los botones para el panel: del registro con plantilla, de la ficha sin ella.
   const botones = conPlantilla
     ? botonesDeNegocio(registro, id).map((b) => ({ id: b.id, texto: b.texto, tipo: b.tipo }))
-    : null;
-  const acciones = conPlantilla
-    ? botones.map((b) => b.id)
-    : (local.acciones || []).filter((a) => ACCIONES.includes(a));
+    : await botonesV1(env, request.url, id, acciones);
 
   const visitas = { hoy: 0, semana: 0, origenes: ceros(ORIGENES), tarjetas: ceros(tarjetas) };
   const toques = { hoy: 0, semana: 0, acciones: ceros(acciones), tarjetas: ceros(tarjetas) };
@@ -253,8 +289,8 @@ async function leerNegocio(request, env, id) {
     acciones: toques,
     ultima: recientes[0] ?? null,
     recientes,
-    // Solo con plantilla: textos y tipos de los botones, para el panel genérico.
-    ...(conPlantilla ? { botones } : {}),
+    // Textos y tipos de los botones, en orden, para el panel genérico.
+    botones,
   });
 }
 

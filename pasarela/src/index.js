@@ -5,24 +5,24 @@
 import { atenderApi } from './api.js';
 import { atenderFicha } from './ficha.js';
 import { leerRegistro, negocio } from './registro.js';
-import { esNegocioV2 } from './plantillas.js';
 
 const PANEL = /^\/panel\/([a-z0-9-]{1,40})(\/)?$/;
 const PANEL_GENERICO = '/panel/_generico/';
 
-// /panel/<negocio>/ de un negocio con plantilla: el panel genérico (lee todo de /api/negocio).
-// Cualquier otra ruta de /panel/, incluidos los paneles propios de la clínica y el café,
-// se sirve tal cual desde los archivos estáticos, también si el registro no se puede leer.
+// /panel/<negocio>/ de cualquier negocio del registro: el panel genérico, que lee todo de
+// /api/negocio (nombre, color, textos de los botones y conteos). Si el registro no se puede
+// leer, se entrega igual: el panel mostrará "Sin conexión" y reintentará. Lo demás de /panel/
+// se sirve desde los archivos.
 async function atenderPanel(request, env, pathname) {
   const m = pathname.match(PANEL);
   if (m && (request.method === 'GET' || request.method === 'HEAD')) {
-    let conPlantilla = false;
+    let existe = true;
     try {
-      conPlantilla = esNegocioV2(negocio(await leerRegistro(env, request.url), m[1]));
+      existe = Boolean(negocio(await leerRegistro(env, request.url), m[1]));
     } catch (e) {
       console.error('Panel: no se pudo leer el registro', e);
     }
-    if (conPlantilla) {
+    if (existe) {
       const url = new URL(request.url);
       if (!m[2]) return Response.redirect(`${url.origin}/panel/${m[1]}/${url.search}`, 301);
       return env.ASSETS.fetch(new Request(new URL(PANEL_GENERICO, url), request));

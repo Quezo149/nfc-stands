@@ -1,8 +1,7 @@
 // Pruebas del enrutamiento del Worker (src/index.js) para /panel/: node --test scripts/   (npm test)
 //
-// Lo principal: el panel de la clínica (tarjeta 01) se sigue sirviendo tal cual desde los
-// archivos estáticos, aunque el registro no se pueda leer. Solo los negocios con plantilla
-// reciben el panel genérico.
+// Todos los negocios del registro (incluida la clínica de la tarjeta 01) usan el panel genérico.
+// Si el registro no se puede leer, el panel se entrega igual (muestra "Sin conexión").
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,25 +42,18 @@ async function pedir(ruta, env) {
 }
 
 // Va primero: el registro se guarda en memoria del módulo y aquí todavía no hay copia.
-test('si el registro falla, los paneles se sirven tal cual', async () => {
+test('si el registro falla, el panel genérico se entrega igual', async () => {
   const r = await pedir('/panel/dental-puerto-blanco/', entorno(true));
-  assert.deepEqual([r.estado, r.pedidos], [200, ['/panel/dental-puerto-blanco/']]);
+  assert.deepEqual([r.estado, r.pedidos], [200, ['/panel/_generico/']]);
 });
 
-test('el panel de la clínica y el del café se sirven tal cual desde los archivos', async () => {
-  for (const ruta of ['/panel/dental-puerto-blanco/', '/panel/cafe-alero/', '/panel/dental-puerto-blanco']) {
-    const r = await pedir(ruta, entorno());
-    assert.deepEqual([r.estado, r.pedidos, r.cuerpo], [200, [ruta], `archivo ${ruta}`], ruta);
-  }
-});
-
-test('los negocios con plantilla reciben el panel genérico', async () => {
-  for (const id of ['fogon-sur', 'navaja-peine', 'dental-plantilla']) {
+test('todos los negocios del registro reciben el panel genérico, también la clínica', async () => {
+  for (const id of ['dental-puerto-blanco', 'cafe-alero', 'fogon-sur', 'navaja-peine', 'dental-plantilla']) {
     const r = await pedir(`/panel/${id}/`, entorno());
     assert.deepEqual([r.estado, r.pedidos], [200, ['/panel/_generico/']], id);
   }
-  const sinBarra = await pedir('/panel/fogon-sur?x=1', entorno());
-  assert.deepEqual([sinBarra.estado, sinBarra.ubicacion], [301, `${ORIGEN}/panel/fogon-sur/?x=1`]);
+  const sinBarra = await pedir('/panel/dental-puerto-blanco?x=1', entorno());
+  assert.deepEqual([sinBarra.estado, sinBarra.ubicacion], [301, `${ORIGEN}/panel/dental-puerto-blanco/?x=1`]);
 });
 
 test('lo demás de /panel/ pasa a los archivos sin cambios', async () => {
