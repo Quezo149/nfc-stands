@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const PRODUCCION = 'https://nfc.quezito.net';
 const PUBLICO = path.join(__dirname, '..', 'public');
@@ -63,6 +64,10 @@ function local() {
   try { revisarFicha(leer('l/dental-puerto-blanco/index.html'), 'local'); }
   catch (e) { revisar(false, 'local: la ficha existe', e.message); }
   revisar(fs.existsSync(path.join(PUBLICO, 't', 'index.html')), 'local: la pasarela /t/ existe');
+  // Ejecuta el script de /t/ con el registro real: la 01 y la 02 saltan a donde siempre.
+  const prueba = spawnSync(process.execPath, ['--test', path.join(__dirname, 'pasarela-t.test.js')], { encoding: 'utf8' });
+  revisar(prueba.status === 0, 'local: /t/ lleva la tarjeta 01 a la ficha de la clínica, igual que antes',
+          (prueba.stdout || '').split('\n').filter((l) => l.startsWith('not ok')).join('\n      ') || prueba.stderr);
 }
 
 async function produccion() {

@@ -32,11 +32,12 @@ const WHATSAPP = /^[0-9]{8,15}$/;                      // con código de país, 
 const TELEFONO = /^\+?[0-9]{8,15}$/;
 const INSTAGRAM = /^[A-Za-z0-9._]{1,30}$/;
 const MODOS = ['prototipo', 'menu', 'directo'];
+const INICIALES = /^[\p{Lu}\p{N}&]{1,3}$/u;               // logo de la ficha, por ejemplo "PB"
 
 const CLAVES = {
   registro:   ['version', 'botones', 'plantillas', 'contenidos', 'negocios', 'tarjetas'],
   negocioV1:  ['nombre', 'giro', 'color', 'ficticio', 'acciones'],
-  negocioV2:  ['plantilla', 'nombre', 'giro', 'color', 'ficticio', 'datos', 'botones', 'orden'],
+  negocioV2:  ['plantilla', 'nombre', 'iniciales', 'giro', 'color', 'ficticio', 'datos', 'botones', 'orden'],
   datos:      ['place_id', 'whatsapp', 'instagram', 'mapa', 'telefono', 'correo', 'direccion'],
   boton:      ['tipo', 'texto', 'mensaje', 'contenido', 'url'],
   catalogo:   ['tipo', 'texto'],
@@ -173,6 +174,9 @@ export function validarRegistro(registro, opciones = {}) {
     if (!esObjeto(n)) { error(donde, 'debe ser un objeto'); continue; }
     if (!texto(n.nombre)) error(donde, 'falta "nombre"');
     if (propio(n, 'giro') && !texto(n.giro)) error(donde, '"giro" debe ser texto');
+    if (propio(n, 'iniciales') && !INICIALES.test(n.iniciales || '')) {
+      error(donde, '"iniciales" debe tener de 1 a 3 letras o números (por ejemplo "PB")');
+    }
     if (!COLOR.test(n.color || '')) error(donde, `"color" debe ser #rrggbb (hay ${JSON.stringify(n.color)})`);
     else if (contrasteConBlanco(n.color) < 4.5) {
       aviso(donde, `el color ${n.color} tiene poco contraste con texto blanco (${contrasteConBlanco(n.color).toFixed(1)}:1, mínimo 4,5:1)`);
