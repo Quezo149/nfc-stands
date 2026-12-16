@@ -57,7 +57,10 @@
   .barra .cifra { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   .barras.acciones .relleno { background: var(--local); }
   .barras.tarjetas .relleno { background: var(--texto); }
-  .barras.tarjetas .barra, .barras.acciones .barra { grid-template-columns: 9.4rem 1fr 2.4rem; }
+  .barras.tarjetas .barra { grid-template-columns: 9.4rem 1fr 2.4rem; }
+  /* Acciones: el texto del botón puede ser largo; va completo arriba y la barra debajo. */
+  .barras.acciones .barra { grid-template-columns: 1fr 2.4rem; row-gap: 4px; }
+  .barras.acciones .nombre { grid-column: 1 / -1; white-space: normal; }
   .barra.inactiva .nombre { color: var(--suave); }
 
   /* Actividad reciente */
@@ -75,7 +78,8 @@
   @media (max-width: 380px) {
     .kpi strong { font-size: 1.6rem; }
     .barra { grid-template-columns: 5.4rem 1fr 2.2rem; gap: 10px; }
-    .barras.tarjetas .barra, .barras.acciones .barra { grid-template-columns: 8.2rem 1fr 2.2rem; }
+    .barras.tarjetas .barra { grid-template-columns: 8.2rem 1fr 2.2rem; }
+    .barras.acciones .barra { grid-template-columns: 1fr 2.2rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before { animation: none !important; transition: none !important; }
