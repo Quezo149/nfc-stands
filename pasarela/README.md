@@ -23,7 +23,6 @@ de `workers.dev` sigue activo como respaldo).
 | `public/contador/` | Contador público en vivo: total, barras por origen y últimas lecturas; consulta la API cada 3 s |
 | `public/registro.json` | Registro de negocios y tarjetas: a dónde lleva cada tarjeta y en qué modo |
 | `public/aviso/` | Aviso para una tarjeta desconocida, inactiva o mal configurada (no se cuenta la visita) |
-| `public/panel/<negocio>/` | Panel del negocio en vivo (`/panel/dental-puerto-blanco/`, `/panel/cafe-alero/`): visitas de hoy y 7 días, reseñas, cómo llegaron, qué tocaron, por tarjeta y actividad reciente. Consulta `/api/negocio/<id>` cada 3 s (se pausa con la pestaña oculta). Público mientras dure la demo |
 | `public/l/negocio.css`, `negocio.js` | Estilo y comportamiento comunes de las páginas de un negocio: conservan la tarjeta al navegar, cuentan los botones y muestran la franja de prueba |
 | `public/l/dental-puerto-blanco/` | Clínica Dental Puerto Blanco (ficticia): ficha, `resena/`, `carta/` (servicios y valores), `externo/` (agendar por WhatsApp o Instagram, simulados); sin "Guardar contacto". Tiene las tarjetas 01 y 02 |
 | `public/l/cafe-alero/` | Café Alero (ficticio): ficha, `resena/`, `carta/`, `externo/` y `.vcf`. Sin tarjetas asignadas por ahora |
@@ -36,7 +35,7 @@ de `workers.dev` sigue activo como respaldo).
 | `scripts/generar-qr.cjs` | Genera los QR de la pasarela con `vendor/qrcode.js` |
 | `scripts/validar.js` | Valida el registro de producción y el combinado de pruebas; con `--armar-pruebas` arma `dist-pruebas/` |
 | `scripts/validar.test.js` | Pruebas del validador con errores puestos a propósito (`npm test`) |
-| `public/panel/_generico/` | Panel genérico de todos los negocios (lo entrega el Worker en `/panel/<negocio>/`) |
+| `public/panel/_generico/` | Panel del negocio en vivo, uno solo para todos (el Worker lo entrega en `/panel/<negocio>/`, por ejemplo `/panel/dental-puerto-blanco/`): visitas de hoy y 7 días, reseñas, cómo llegaron, qué tocaron, por tarjeta y actividad reciente. Consulta `/api/negocio/<id>` cada 3 s (se pausa con la pestaña oculta). Público mientras dure la demo |
 | `scripts/worker.test.js` | Pruebas del enrutamiento de `/panel/` en el Worker (`npm test`) |
 | `scripts/api.test.js` | Pruebas de la API con una base simulada; fija lo que se guarda para las tarjetas 01 y 02 (`npm test`) |
 | `scripts/ficha.test.js` | Pruebas de la ficha genérica `/n/` (`npm test`) |
