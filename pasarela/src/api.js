@@ -2,6 +2,8 @@
 //   POST /api/visita         registra una visita: {"origen": "nfc" | "qr" | "enlace", "tarjeta": "01"}
 //                            (tarjeta opcional; sin ella es la 00 del prototipo)
 //   POST /api/accion         registra un botón tocado en la página del negocio: {"tarjeta": "01", "accion": "resena"}
+//                            (negocio sin plantilla: una de las 5 acciones de la versión 1 que tenga el negocio;
+//                            con plantilla: el id de uno de sus botones visibles, por ejemplo "reservar")
 //   GET  /api/contador       totales por origen, total general, última visita y lecturas recientes (todas las tarjetas)
 //   GET  /api/negocio/<id>   resumen del negocio para su panel: hoy y 7 días, por origen, tarjeta y acción
 //   GET  /api/salud          verifica que el Worker llega a la base
@@ -10,6 +12,7 @@ import { tipoDispositivo } from './dispositivo.js';
 import {
   TARJETA_PROTOTIPO, leerRegistro, idValido, tarjetaActiva, negocio, tarjetasDeNegocio,
 } from './registro.js';
+import { botonesDeNegocio, esNegocioV2, FORMATO_BOTON } from './plantillas.js';
 
 export const ORIGENES = ['nfc', 'qr', 'enlace'];
 export const ACCIONES = ['resena', 'carta', 'whatsapp', 'instagram', 'contacto'];
@@ -86,8 +89,8 @@ async function registrarVisita(request, env) {
 async function registrarAccion(request, env) {
   const cuerpo = await leerCuerpo(request);
   const accion = cuerpo?.accion;
-  if (!ACCIONES.includes(accion)) {
-    return error(400, `Acción inválida: debe ser ${ACCIONES.join(', ')}`);
+  if (typeof accion !== 'string' || !FORMATO_BOTON.test(accion)) {
+    return error(400, 'Acción inválida');
   }
 
   const registro = await leerRegistro(env, request.url);
@@ -96,11 +99,29 @@ async function registrarAccion(request, env) {
   if (!local) {
     return error(400, 'Tarjeta desconocida, inactiva o sin negocio');
   }
+  const dispositivo = tipoDispositivo(request.headers.get('user-agent'));
+
+  // Negocio con plantilla: cualquier botón visible del negocio; se guarda también su tipo.
+  // Requiere la migración 0003 (columna tipo, sin la lista fija de acciones).
+  if (esNegocioV2(local)) {
+    const boton = botonesDeNegocio(registro, datos.negocio).find((b) => b.id === accion);
+    if (!boton) {
+      return error(400, 'El negocio de esta tarjeta no tiene ese botón');
+    }
+    await env.DB.prepare('INSERT INTO acciones (tarjeta, accion, tipo, dispositivo) VALUES (?, ?, ?, ?)')
+      .bind(cuerpo.tarjeta, accion, boton.tipo, dispositivo)
+      .run();
+    return sinContenido();
+  }
+
+  // Negocio sin plantilla (la clínica de las tarjetas 01 y 02): igual que antes, con la
+  // misma consulta, así funciona con la tabla de antes o la de después de la migración 0003.
+  if (!ACCIONES.includes(accion)) {
+    return error(400, `Acción inválida: debe ser ${ACCIONES.join(', ')}`);
+  }
   if (!Array.isArray(local.acciones) || !local.acciones.includes(accion)) {
     return error(400, 'El negocio de esta tarjeta no tiene esa acción');
   }
-
-  const dispositivo = tipoDispositivo(request.headers.get('user-agent'));
   await env.DB.prepare('INSERT INTO acciones (tarjeta, accion, dispositivo) VALUES (?, ?, ?)')
     .bind(cuerpo.tarjeta, accion, dispositivo)
     .run();
@@ -158,7 +179,10 @@ async function leerNegocio(request, env, id) {
   const hoy = medianocheChile(ahora);
   const semana = medianocheChile(ahora, DIAS_SEMANA - 1);
   const tarjetas = tarjetasDeNegocio(registro, id).filter(idValido);
-  const acciones = (local.acciones || []).filter((a) => ACCIONES.includes(a));
+  // Con plantilla: los botones visibles del negocio. Sin plantilla: sus acciones de la versión 1.
+  const acciones = esNegocioV2(local)
+    ? botonesDeNegocio(registro, id).map((b) => b.id)
+    : (local.acciones || []).filter((a) => ACCIONES.includes(a));
 
   const visitas = { hoy: 0, semana: 0, origenes: ceros(ORIGENES), tarjetas: ceros(tarjetas) };
   const toques = { hoy: 0, semana: 0, acciones: ceros(acciones), tarjetas: ceros(tarjetas) };

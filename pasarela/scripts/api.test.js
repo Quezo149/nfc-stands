@@ -86,3 +86,31 @@ test('tarjeta desconocida o sin negocio: no se guarda nada', async () => {
     assert.deepEqual(r.escrituras, []);
   }
 });
+
+// Negocios con plantilla (paso 4): cualquier botón visible, guardado con su tipo.
+const SQL_ACCION_V2 = 'INSERT INTO acciones (tarjeta, accion, tipo, dispositivo) VALUES (?, ?, ?, ?)';
+
+test('con plantilla: "Reservar mesa" y "Cómo llegar" se cuentan con su tipo', async () => {
+  const casos = [
+    ['10', 'reservar', 'whatsapp'], ['10', 'ubicacion', 'mapa'], ['10', 'carta', 'contenido'], ['10', 'resena', 'resena'],
+    ['11', 'agendar', 'enlace'], ['11', 'servicios', 'contenido'], ['11', 'instagram', 'instagram'],
+    ['12', 'agendar', 'whatsapp'], ['12', 'servicios', 'contenido'],
+  ];
+  for (const [tarjeta, accion, tipo] of casos) {
+    assert.deepEqual(await enviar('/api/accion', { tarjeta, accion }), {
+      estado: 204, escrituras: [{ sql: SQL_ACCION_V2, valores: [tarjeta, accion, tipo, 'android'] }],
+    }, `${tarjeta} ${accion}`);
+  }
+});
+
+test('con plantilla: se rechazan botones que el negocio no muestra, sin guardar', async () => {
+  for (const [tarjeta, accion] of [
+    ['10', 'instagram'],      // está en la plantilla de restorán, pero no en el orden de Fogón Sur
+    ['10', 'agendar'], ['11', 'reservar'], ['12', 'carta'], ['10', 'contacto'],
+    ['10', 'Reservar'], ['10', 'a'.repeat(41)], ['10', '__proto__'], ['10', 'constructor'],
+  ]) {
+    const r = await enviar('/api/accion', { tarjeta, accion });
+    assert.equal(r.estado, 400, `${tarjeta} ${accion}`);
+    assert.deepEqual(r.escrituras, [], `${tarjeta} ${accion}`);
+  }
+});

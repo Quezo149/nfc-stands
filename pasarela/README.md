@@ -36,6 +36,7 @@ de `workers.dev` sigue activo como respaldo).
 | `scripts/generar-qr.cjs` | Genera los QR de la pasarela con `vendor/qrcode.js` |
 | `scripts/validar.js` | Valida el registro de producción y el combinado de pruebas; con `--armar-pruebas` arma `dist-pruebas/` |
 | `scripts/validar.test.js` | Pruebas del validador con errores puestos a propósito (`npm test`) |
+| `scripts/api.test.js` | Pruebas de la API con una base simulada; fija lo que se guarda para las tarjetas 01 y 02 (`npm test`) |
 | `scripts/ficha.test.js` | Pruebas de la ficha genérica `/n/` (`npm test`) |
 | `scripts/pasarela-t.test.js` | Ejecuta el script de `/t/` con el registro real y revisa a dónde salta cada tarjeta; fija el salto de la 01 y la 02 (`npm test` y `verificar:01`) |
 | `scripts/verificar-01.cjs` | Verifica que la tarjeta 01 siga igual, en local y en producción |
@@ -102,9 +103,21 @@ de la clínica) siguen yendo a `/l/` como siempre; `scripts/pasarela-t.test.js` 
 Cualquier negocio sin plantilla, o que no existe, responde 404 en `/n/`. En producción, hoy
 ningún negocio tiene plantilla.
 
-Usa el mismo estilo y conteo de botones que `/l/` (`/l/negocio.css` y `/l/negocio.js`). Hasta
-la migración 0003 (paso 4), la base solo acepta las 5 acciones antiguas: los botones nuevos
-(`reservar`, `agendar`, `servicios`, `ubicacion`) todavía no se cuentan.
+Usa el mismo estilo y conteo de botones que `/l/` (`/l/negocio.css` y `/l/negocio.js`).
+
+### Acciones por botón (migración 0003)
+
+`migrations/0003_acciones_por_boton.sql` reconstruye la tabla `acciones` sin la lista fija de
+5 acciones (SQLite no permite quitar un `CHECK`), conserva todas las filas con su id y agrega
+la columna `tipo`. La validación queda en la API, contra el registro:
+
+- Negocio con plantilla: `/api/accion` acepta solo los botones visibles del negocio de la
+  tarjeta (por ejemplo `reservar` o `ubicacion` en Fogón Sur) y guarda también su tipo.
+- Negocio sin plantilla (la clínica de las tarjetas 01 y 02): igual que antes, con la misma
+  consulta SQL, sin `tipo`. Así la API nueva funciona con la tabla de antes o la de después.
+
+Está aplicada solo en `nfc-pruebas`. En producción se aplica en el paso 6, con OK de Felipe,
+después de exportar los datos del evento y anotar el punto de Time Travel.
 
 ### Validar el registro
 
