@@ -36,6 +36,8 @@ de `workers.dev` sigue activo como respaldo).
 | `scripts/generar-qr.cjs` | Genera los QR de la pasarela con `vendor/qrcode.js` |
 | `scripts/validar.js` | Valida el registro de producción y el combinado de pruebas; con `--armar-pruebas` arma `dist-pruebas/` |
 | `scripts/validar.test.js` | Pruebas del validador con errores puestos a propósito (`npm test`) |
+| `public/panel/_generico/` | Panel genérico de los negocios con plantilla (lo entrega el Worker en `/panel/<negocio>/`) |
+| `scripts/worker.test.js` | Pruebas del enrutamiento de `/panel/` en el Worker (`npm test`) |
 | `scripts/api.test.js` | Pruebas de la API con una base simulada; fija lo que se guarda para las tarjetas 01 y 02 (`npm test`) |
 | `scripts/ficha.test.js` | Pruebas de la ficha genérica `/n/` (`npm test`) |
 | `scripts/pasarela-t.test.js` | Ejecuta el script de `/t/` con el registro real y revisa a dónde salta cada tarjeta; fija el salto de la 01 y la 02 (`npm test` y `verificar:01`) |
@@ -104,6 +106,17 @@ Cualquier negocio sin plantilla, o que no existe, responde 404 en `/n/`. En prod
 ningún negocio tiene plantilla.
 
 Usa el mismo estilo y conteo de botones que `/l/` (`/l/negocio.css` y `/l/negocio.js`).
+
+### Panel genérico
+
+`/panel/<negocio>/` de un negocio con plantilla muestra `public/panel/_generico/`: un solo panel
+que toma de `/api/negocio/<id>` el nombre, el color, los textos de los botones (`botones`, solo
+para negocios con plantilla) y los conteos. "Reseñas iniciadas" suma los botones de tipo `resena`.
+
+El Worker atiende `/panel/*` solo para decidir eso. Los paneles propios de la clínica y del café
+(`public/panel/dental-puerto-blanco/` y `cafe-alero/`) se sirven tal cual desde los archivos,
+también si el registro no se puede leer; `verificar:01` revisa el de la clínica en producción.
+Mover la clínica al panel genérico queda para cuando Felipe lo decida.
 
 ### Acciones por botón (migración 0003)
 

@@ -13,11 +13,12 @@
   "workers_dev": true,
 
   // Archivos estáticos (pasarela /t/, /destino/, /contador/, /l/, /panel/).
-  // /api/* y /n/* (ficha genérica de los negocios con plantilla) pasan primero por el Worker.
+  // /api/*, /n/* (ficha genérica) y /panel/* (panel genérico de los negocios con plantilla)
+  // pasan primero por el Worker; los paneles propios de /panel/ se sirven igual que antes.
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/n/*"]
+    "run_worker_first": ["/api/*", "/n/*", "/panel/*"]
   },
 
   "d1_databases": [
@@ -45,7 +46,7 @@
       "assets": {
         "directory": "./dist-pruebas",
         "binding": "ASSETS",
-        "run_worker_first": ["/api/*", "/n/*"]
+        "run_worker_first": ["/api/*", "/n/*", "/panel/*"]
       },
       "d1_databases": [
         {

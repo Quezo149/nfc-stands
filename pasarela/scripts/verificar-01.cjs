@@ -99,6 +99,14 @@ async function produccion() {
   if (v) revisar(v.status === 400, 'produccion: /api/visita responde (aviso de verificación rechazado, sin guardar)',
                  `respondió ${v.status}`);
 
+  // El panel propio de la clínica (desde el paso 5, /panel/* pasa por el Worker antes de servirlo).
+  const p = await pedir(`/panel/${ENTRADA_01.negocio}/`);
+  if (p) {
+    const html = await p.text();
+    revisar(p.status === 200 && html.includes('<h1 id="nombre">Clínica Dental Puerto Blanco</h1>') && html.includes("carta: 'Servicios'"),
+            `produccion: /panel/${ENTRADA_01.negocio}/ es el panel propio de la clínica`, `respondió ${p.status}`);
+  }
+
   const n = await pedir(`/api/negocio/${ENTRADA_01.negocio}`);
   if (n) {
     let datos = null;
