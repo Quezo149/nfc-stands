@@ -12,12 +12,12 @@
   ],
   "workers_dev": true,
 
-  // Archivos estáticos (pasarela /t/, /destino/, /contador/).
-  // Solo /api/* pasa primero por el Worker.
+  // Archivos estáticos (pasarela /t/, /destino/, /contador/, /l/, /panel/).
+  // /api/* y /n/* (ficha genérica de los negocios con plantilla) pasan primero por el Worker.
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/n/*"]
   },
 
   "d1_databases": [
@@ -45,7 +45,7 @@
       "assets": {
         "directory": "./dist-pruebas",
         "binding": "ASSETS",
-        "run_worker_first": ["/api/*"]
+        "run_worker_first": ["/api/*", "/n/*"]
       },
       "d1_databases": [
         {

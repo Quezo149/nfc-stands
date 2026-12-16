@@ -27,6 +27,8 @@ de `workers.dev` sigue activo como respaldo).
 | `public/l/negocio.css`, `negocio.js` | Estilo y comportamiento comunes de las páginas de un negocio: conservan la tarjeta al navegar, cuentan los botones y muestran la franja de prueba |
 | `public/l/dental-puerto-blanco/` | Clínica Dental Puerto Blanco (ficticia): ficha, `resena/`, `carta/` (servicios y valores), `externo/` (agendar por WhatsApp o Instagram, simulados); sin "Guardar contacto". Tiene las tarjetas 01 y 02 |
 | `public/l/cafe-alero/` | Café Alero (ficticio): ficha, `resena/`, `carta/`, `externo/` y `.vcf`. Sin tarjetas asignadas por ahora |
+| `src/ficha.js` | Ficha genérica `/n/<negocio>/` de los negocios con plantilla, armada por el Worker desde el registro (ver abajo) |
+| `public/ficha/resena.js` | Script de la reseña simulada de `/n/<negocio>/resena/` |
 | `public/estilo.css` | Estilo común (colores, tema claro y oscuro, Figtree) |
 | `public/fuentes/` | Figtree vendorizada (licencia OFL en `OFL.txt`) |
 | `migrations/` | Esquema de la base D1, aplicado con `wrangler d1 migrations` |
@@ -34,6 +36,8 @@ de `workers.dev` sigue activo como respaldo).
 | `scripts/generar-qr.cjs` | Genera los QR de la pasarela con `vendor/qrcode.js` |
 | `scripts/validar.js` | Valida el registro de producción y el combinado de pruebas; con `--armar-pruebas` arma `dist-pruebas/` |
 | `scripts/validar.test.js` | Pruebas del validador con errores puestos a propósito (`npm test`) |
+| `scripts/ficha.test.js` | Pruebas de la ficha genérica `/n/` (`npm test`) |
+| `scripts/pasarela-t.test.js` | Ejecuta el script de `/t/` con el registro real y revisa a dónde salta cada tarjeta; fija el salto de la 01 y la 02 (`npm test` y `verificar:01`) |
 | `scripts/verificar-01.cjs` | Verifica que la tarjeta 01 siga igual, en local y en producción |
 | `qr/` | QR listos para imprimir, en SVG (vectorial) y PNG (1200 px): `pasarela-qr` (`/t/?s=q`, prototipo) y `tarjeta-01-qr` (`/t/?c=01&s=q`, stand de la tarjeta 01) |
 
@@ -75,6 +79,32 @@ café) no se pueden reemplazar desde ahí.
 Las tarjetas `10` a `19` son para probar plantillas y solo existen en el entorno de pruebas.
 Para probar desde el teléfono basta abrir `<pruebas>.workers.dev/t/?c=10&s=n`. Si se graba una
 tarjeta en blanco con una URL de pruebas, no se bloquea nunca.
+
+### Ficha genérica `/n/` (negocios con plantilla)
+
+Los negocios del registro con `plantilla` (por ahora solo en pruebas: Fogón Sur, Navaja & Peine
+y `dental-plantilla`) no tienen páginas escritas a mano: el Worker arma su ficha desde el registro.
+
+| Ruta | Qué muestra |
+|---|---|
+| `/n/<negocio>/` | Ficha: logo con iniciales, nombre, giro y los botones en orden; el primero con el color del local |
+| `/n/<negocio>/contenido/?b=<botón>` | Carta, servicios u otro bloque de `contenidos`, con precios en CLP |
+| `/n/<negocio>/resena/` | Reseña simulada (negocio ficticio) |
+| `/n/<negocio>/externo/?b=<botón>` | "Aquí se abriría…" para WhatsApp, enlaces, Instagram, mapa o llamada (negocio ficticio) |
+| `/n/<negocio>/contacto/` | Tarjeta de contacto `.vcf`, si el negocio tiene botón de contacto |
+| `/n/<negocio>/ir/?b=<botón>` | Salta al destino del botón; lo usa `/t/` en modo directo |
+
+Con `"ficticio": true`, ningún botón sale a un destino real. Con `false`, los botones llevan
+directo a WhatsApp, Google, Instagram, el mapa, el teléfono o la URL del botón.
+
+`/t/` envía a `/n/` solo las tarjetas cuyo negocio tiene `plantilla`. Las demás (la 01 y la 02
+de la clínica) siguen yendo a `/l/` como siempre; `scripts/pasarela-t.test.js` lo comprueba.
+Cualquier negocio sin plantilla, o que no existe, responde 404 en `/n/`. En producción, hoy
+ningún negocio tiene plantilla.
+
+Usa el mismo estilo y conteo de botones que `/l/` (`/l/negocio.css` y `/l/negocio.js`). Hasta
+la migración 0003 (paso 4), la base solo acepta las 5 acciones antiguas: los botones nuevos
+(`reservar`, `agendar`, `servicios`, `ubicacion`) todavía no se cuentan.
 
 ### Validar el registro
 

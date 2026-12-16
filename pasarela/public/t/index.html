@@ -101,6 +101,32 @@
     return base + consulta(); // contacto es una descarga: se abre la ficha
   }
 
+  // Botones visibles de un negocio con plantilla: su "orden" o, si no tiene, el de la plantilla.
+  function botonesVisibles(registro, local) {
+    if (Array.isArray(local.orden)) return local.orden;
+    var plantillas = registro.plantillas || {};
+    var plantilla = propio.call(plantillas, local.plantilla) ? plantillas[local.plantilla] : null;
+    return plantilla && Array.isArray(plantilla.botones) ? plantilla.botones : [];
+  }
+  function tipoDeBoton(registro, local, boton) {
+    var ajustes = local.botones || {};
+    if (propio.call(ajustes, boton) && ajustes[boton] && ajustes[boton].tipo) return ajustes[boton].tipo;
+    var catalogo = registro.botones || {};
+    return propio.call(catalogo, boton) && catalogo[boton] ? catalogo[boton].tipo : null;
+  }
+  // Menú: la ficha /n/<negocio>/. Directo: /n/<negocio>/ir/?b=<botón>, que salta al destino del botón.
+  function decidirPlantilla(registro, id, local, datos) {
+    var base = '/n/' + id + '/';
+    if (datos.modo === 'menu') return { ruta: base + consulta() };
+    var boton = datos.boton;
+    if (datos.modo === 'directo' && typeof boton === 'string' && /^[a-z][a-z0-9-]*$/.test(boton)
+        && botonesVisibles(registro, local).indexOf(boton) !== -1) {
+      return { ruta: base + 'ir/' + consulta('b=' + boton),
+               accion: tipoDeBoton(registro, local, boton) === 'contacto' ? null : boton };
+    }
+    return { aviso: 'configuracion' };
+  }
+
   // Decide a dónde va la tarjeta según el registro. Si no está, está inactiva o mal
   // configurada, devuelve un aviso y la visita no se cuenta.
   function decidir(registro) {
@@ -115,6 +141,9 @@
     if (typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id) || !propio.call(negocios, id)) {
       return { aviso: 'configuracion' };
     }
+    // Negocio con plantilla (registro v2): ficha genérica en /n/. Los negocios sin plantilla
+    // (como la clínica de las tarjetas 01 y 02) siguen el camino de siempre, más abajo.
+    if (negocios[id] && typeof negocios[id].plantilla === 'string') return decidirPlantilla(registro, id, negocios[id], datos);
     var base = '/l/' + id + '/';
     if (datos.modo === 'menu') return { ruta: base + consulta() };
     if (datos.modo === 'directo' && (negocios[id].acciones || []).indexOf(datos.accion) !== -1) {

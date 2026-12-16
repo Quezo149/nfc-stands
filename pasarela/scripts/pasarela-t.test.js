@@ -91,3 +91,39 @@ for (const registro of [['producción', PRODUCCION], ['pruebas', PRUEBAS]]) {
     });
   }
 }
+
+// Tarjetas de prueba con plantilla (paso 3): van a la ficha genérica /n/.
+const ESPERADO_PLANTILLAS = [
+  { consulta: '?c=10&s=n', ruta: '/n/fogon-sur/?c=10&s=n',
+    avisos: [{ ruta: '/api/visita', datos: { origen: 'nfc', tarjeta: '10' } }] },
+  { consulta: '?c=10&s=q&debug', ruta: '/n/fogon-sur/?c=10&s=q&debug',
+    avisos: [{ ruta: '/api/visita', datos: { origen: 'qr', tarjeta: '10' } }] },
+  { consulta: '?c=11&s=n', ruta: '/n/navaja-peine/ir/?c=11&s=n&b=agendar',
+    avisos: [{ ruta: '/api/visita', datos: { origen: 'nfc', tarjeta: '11' } },
+             { ruta: '/api/accion', datos: { tarjeta: '11', accion: 'agendar' } }] },
+  { consulta: '?c=12', ruta: '/n/dental-plantilla/?c=12',
+    avisos: [{ ruta: '/api/visita', datos: { origen: 'enlace', tarjeta: '12' } }] },
+];
+
+for (const caso of ESPERADO_PLANTILLAS) {
+  test(`/t/${caso.consulta} con plantilla va a la ficha genérica`, async () => {
+    assert.deepEqual(await pasarela(caso.consulta, PRUEBAS), { ruta: caso.ruta, avisos: caso.avisos });
+  });
+}
+
+test('/t/ en modo directo con un botón que el negocio no muestra da aviso de configuración', async () => {
+  const r = structuredClone(PRUEBAS);
+  r.tarjetas['11'].boton = 'ubicacion';
+  assert.deepEqual(await pasarela('?c=11&s=n', r), { ruta: '/aviso/?c=11&m=configuracion', avisos: [] });
+});
+
+test('/t/ en modo directo con un botón de contacto abre la ficha sin contar acción', async () => {
+  const r = structuredClone(PRUEBAS);
+  r.negocios['fogon-sur'].orden = ['contacto', 'carta'];
+  r.negocios['fogon-sur'].datos.telefono = '+56900000000';
+  r.tarjetas['10'] = { ...r.tarjetas['10'], modo: 'directo', boton: 'contacto' };
+  assert.deepEqual(await pasarela('?c=10&s=n', r), {
+    ruta: '/n/fogon-sur/ir/?c=10&s=n&b=contacto',
+    avisos: [{ ruta: '/api/visita', datos: { origen: 'nfc', tarjeta: '10' } }],
+  });
+});

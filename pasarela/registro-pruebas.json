@@ -107,6 +107,7 @@
     "dental-plantilla": {
       "plantilla": "clinica",
       "nombre": "Clínica Dental Puerto Blanco",
+      "iniciales": "PB",
       "giro": "Odontología general y estética · Providencia",
       "color": "#2a6f97",
       "ficticio": true,
@@ -123,8 +124,8 @@
     }
   },
   "tarjetas": {
-    "10": { "negocio": "fogon-sur", "modo": "menu", "etiqueta": "Mesa 4", "activa": false },
-    "11": { "negocio": "navaja-peine", "modo": "directo", "boton": "agendar", "etiqueta": "Recepción", "activa": false },
-    "12": { "negocio": "dental-plantilla", "modo": "menu", "etiqueta": "Recepción (plantilla)", "activa": false }
+    "10": { "negocio": "fogon-sur", "modo": "menu", "etiqueta": "Mesa 4", "activa": true },
+    "11": { "negocio": "navaja-peine", "modo": "directo", "boton": "agendar", "etiqueta": "Recepción", "activa": true },
+    "12": { "negocio": "dental-plantilla", "modo": "menu", "etiqueta": "Recepción (plantilla)", "activa": true }
   }
 }
