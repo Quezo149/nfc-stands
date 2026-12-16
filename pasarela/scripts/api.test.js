@@ -147,3 +147,16 @@ test('resumen de la clínica (panel de la tarjeta 01): mismas claves y conteos q
     hoy: 1, semana: 3, acciones: { resena: 2, whatsapp: 0, carta: 1, instagram: 0 }, tarjetas: { '01': 3, '02': 0 },
   });
 });
+
+test('resumen de un negocio con plantilla: botones con texto y tipo, en orden', async () => {
+  const { estado, datos } = await resumen('fogon-sur');
+  assert.equal(estado, 200);
+  assert.deepEqual(datos.botones, [
+    { id: 'carta', texto: 'Ver la carta', tipo: 'contenido' },
+    { id: 'reservar', texto: 'Reservar mesa', tipo: 'whatsapp' },
+    { id: 'resena', texto: 'Dejar reseña en Google', tipo: 'resena' },
+    { id: 'ubicacion', texto: 'Cómo llegar', tipo: 'mapa' },
+  ]);
+  assert.deepEqual(Object.keys(datos.acciones.acciones), ['carta', 'reservar', 'resena', 'ubicacion']);
+  assert.deepEqual(datos.tarjetas.map((t) => t.id), ['10']);
+});

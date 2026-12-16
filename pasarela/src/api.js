@@ -180,8 +180,12 @@ async function leerNegocio(request, env, id) {
   const semana = medianocheChile(ahora, DIAS_SEMANA - 1);
   const tarjetas = tarjetasDeNegocio(registro, id).filter(idValido);
   // Con plantilla: los botones visibles del negocio. Sin plantilla: sus acciones de la versión 1.
-  const acciones = esNegocioV2(local)
-    ? botonesDeNegocio(registro, id).map((b) => b.id)
+  const conPlantilla = esNegocioV2(local);
+  const botones = conPlantilla
+    ? botonesDeNegocio(registro, id).map((b) => ({ id: b.id, texto: b.texto, tipo: b.tipo }))
+    : null;
+  const acciones = conPlantilla
+    ? botones.map((b) => b.id)
     : (local.acciones || []).filter((a) => ACCIONES.includes(a));
 
   const visitas = { hoy: 0, semana: 0, origenes: ceros(ORIGENES), tarjetas: ceros(tarjetas) };
@@ -249,6 +253,8 @@ async function leerNegocio(request, env, id) {
     acciones: toques,
     ultima: recientes[0] ?? null,
     recientes,
+    // Solo con plantilla: textos y tipos de los botones, para el panel genérico.
+    ...(conPlantilla ? { botones } : {}),
   });
 }
 
