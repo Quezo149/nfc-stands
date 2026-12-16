@@ -1,8 +1,9 @@
 # Pasarela con contador (prototipo)
 
-Prueba de concepto: una tarjeta NFC, un QR y un enlace llevan a la misma pasarela,
-que cuenta cada visita según su origen. Corre en Cloudflare Workers con una base D1.
-Es un prototipo: la API es pública y no hay panel privado.
+Una tarjeta NFC, un QR y un enlace llevan a la misma pasarela, que cuenta cada visita según su
+origen y salta a la ficha del negocio de esa tarjeta. Cada negocio tiene una ficha con botones
+(reseña, carta, WhatsApp…) y un panel con las visitas y los botones tocados. Corre en
+Cloudflare Workers con una base D1. Es un prototipo: la API es pública y el panel también.
 
 Publicado en **https://nfc.quezito.net** (dominio personalizado del Worker; el subdominio
 de `workers.dev` sigue activo como respaldo).
@@ -12,7 +13,7 @@ de `workers.dev` sigue activo como respaldo).
 | Ruta | Qué es |
 |---|---|
 | `wrangler.jsonc` | Configuración del Worker `nfc-pasarela` (assets + base D1 `nfc-contador`) |
-| `src/index.js` | Worker: envía `/api/*` a la API; lo demás lo sirven los archivos de `public/` |
+| `src/index.js` | Worker: atiende `/api/*` (API), `/n/*` (ficha genérica) y `/panel/*` (panel genérico); lo demás lo sirven los archivos de `public/` |
 | `src/api.js` | API de conteo |
 | `src/registro.js` | Lee `public/registro.json` (vía `env.ASSETS`) para validar tarjetas, negocios y acciones |
 | `src/plantillas.js` | Registro versión 2: catálogo de tipos de botón, botones de un negocio con plantilla y validación del registro |
@@ -40,7 +41,7 @@ de `workers.dev` sigue activo como respaldo).
 | `scripts/api.test.js` | Pruebas de la API con una base simulada; fija lo que se guarda para las tarjetas 01 y 02 (`npm test`) |
 | `scripts/ficha.test.js` | Pruebas de la ficha genérica `/n/` (`npm test`) |
 | `scripts/pasarela-t.test.js` | Ejecuta el script de `/t/` con el registro real y revisa a dónde salta cada tarjeta; fija el salto de la 01 y la 02 (`npm test` y `verificar:01`) |
-| `scripts/verificar-01.cjs` | Verifica que la tarjeta 01 siga igual, en local y en producción |
+| `scripts/verificar-01.cjs` | Verifica que la tarjeta 01 siga igual, en local y en producción: entrada del registro, salto de `/t/`, ficha con sus 4 botones y textos, panel y API. No escribe nada |
 | `qr/` | QR listos para imprimir, en SVG (vectorial) y PNG (1200 px): `pasarela-qr` (`/t/?s=q`, prototipo) y `tarjeta-01-qr` (`/t/?c=01&s=q`, stand de la tarjeta 01) |
 
 ## Comandos
@@ -51,6 +52,8 @@ Desde esta carpeta, con `npm install` hecho y la sesión de `npx wrangler login`
 npm run deploy            # verifica la tarjeta 01, publica el Worker y vuelve a verificar en producción
 npm run verificar:01      # verifica la tarjeta 01 en los archivos locales y en producción (no escribe nada)
 npm run db:migrar         # aplica migraciones pendientes en la base remota
+npm test                  # pruebas: validador, /t/, ficha /n/, API y Worker (no tocan ninguna base)
+npm run validar           # valida el registro de producción y el de pruebas
 npm run dev               # servidor local (usa una base D1 local)
 npm run db:migrar-local   # aplica migraciones en la base local
 npm run db:vaciar-local       # deja el contador local en cero (borra todas las visitas)
@@ -132,8 +135,9 @@ la columna `tipo`. La validación queda en la API, contra el registro:
 - Negocio sin plantilla (la clínica de las tarjetas 01 y 02): igual que antes, con la misma
   consulta SQL, sin `tipo`. Así la API nueva funciona con la tabla de antes o la de después.
 
-Está aplicada solo en `nfc-pruebas`. En producción se aplica en el paso 6, con OK de Felipe,
-después de exportar los datos del evento y anotar el punto de Time Travel.
+Aplicada en `nfc-pruebas` y en `nfc-contador` (producción, 16 de diciembre de 2026, paso 6),
+después de exportar los datos del evento fuera del repo y anotar el punto de Time Travel. Las
+25 visitas y 11 acciones del evento quedaron idénticas.
 
 ### Validar el registro
 
@@ -187,10 +191,10 @@ sin cargar nada extra. Para el resto, la pasarela lee `public/registro.json` y d
 | Modo | Va a |
 |---|---|
 | `prototipo` | `/destino/?s=…` |
-| `menu` | Ficha del negocio: `/l/<negocio>/?c=01&s=n` |
-| `directo` | La acción de la tarjeta: `resena` y `carta` a `/l/<negocio>/<accion>/`, `whatsapp` e `instagram` a `/l/<negocio>/externo/?a=…`, `contacto` a la ficha |
+| `menu` | Ficha del negocio: `/l/<negocio>/?c=01&s=n` (sin plantilla) o `/n/<negocio>/?c=10&s=n` (con plantilla) |
+| `directo` | Sin plantilla, la acción de la tarjeta: `resena` y `carta` a `/l/<negocio>/<accion>/`, `whatsapp` e `instagram` a `/l/<negocio>/externo/?a=…`, `contacto` a la ficha. Con plantilla, `/n/<negocio>/ir/?b=<botón>`, que salta al destino del botón |
 
-### Registro versión 2: plantillas por negocio (solo en pruebas por ahora)
+### Registro versión 2: plantillas por negocio (negocios de prueba por ahora)
 
 `registro-pruebas.json` usa el formato nuevo. Una **plantilla** define los botones típicos de un
 rubro, en orden (`restoran`, `peluqueria`, `clinica`, `cafeteria`). Un negocio con `"plantilla"`
@@ -213,8 +217,9 @@ catálogo `botones` del registro, y las cartas y listas de servicios en `conteni
 En modo directo, una tarjeta de un negocio con plantilla usa `"boton"` en vez de `"accion"`. Los
 negocios sin plantilla (la clínica de la tarjeta 01 y el café) conservan el formato anterior y sus
 páginas en `/l/`. Negocios de prueba: Fogón Sur (tarjeta 10), Navaja & Peine (11) y
-`dental-plantilla` (12, la clínica rehecha con la plantilla). Las tres tarjetas están inactivas
-hasta que exista la ficha genérica `/n/` (paso 3 del plan).
+`dental-plantilla` (12, la clínica rehecha con la plantilla), activas en el entorno de pruebas.
+El campo opcional `iniciales` fija las letras del logo (por ejemplo `"PB"`); sin él se toman las
+iniciales de las dos primeras palabras del nombre.
 
 ### Páginas del negocio
 
@@ -264,8 +269,8 @@ hasta que exista la ficha genérica `/n/` (paso 3 del plan).
 | Método y ruta | Qué hace | Respuesta |
 |---|---|---|
 | `POST /api/visita` | Registra una visita. Cuerpo JSON `{"origen": "nfc", "tarjeta": "01"}` (origen `nfc`, `qr` o `enlace`; `tarjeta` opcional, por defecto `00`); se acepta como `text/plain` para que funcione con `sendBeacon` | `204` si se guardó; `400` si el origen no es válido o la tarjeta no está en el registro o está inactiva |
-| `POST /api/accion` | Registra un botón tocado en la página del negocio. Cuerpo `{"tarjeta": "01", "accion": "resena"}` (`resena`, `carta`, `whatsapp`, `instagram` o `contacto`), también como `text/plain` | `204` si se guardó; `400` si la tarjeta no está activa, no tiene negocio o su negocio no ofrece esa acción |
-| `GET /api/negocio/<id>` | Resumen para el panel del negocio: visitas y acciones de hoy (desde la medianoche en Chile) y de los últimos 7 días, por origen, por tarjeta y por acción, más las 10 lecturas más recientes entre visitas y acciones. Solo cuenta las tarjetas del negocio (no la 00) | `{"ok":true,"ahora":"…","desde":{"hoy":"…","semana":"…"},"negocio":{…},"tarjetas":[{"id":"01","etiqueta":"Mesón de caja","modo":"menu","activa":true}],"visitas":{"hoy":3,"semana":4,"origenes":{…},"tarjetas":{"01":3,"02":1}},"acciones":{"hoy":3,"semana":4,"acciones":{"resena":2,…},"tarjetas":{…}},"ultima":{…},"recientes":[{"tipo":"accion","fecha":"…","tarjeta":"02","detalle":"resena","dispositivo":"android"}]}`; `404` si el negocio no existe |
+| `POST /api/accion` | Registra un botón tocado en la página del negocio. Cuerpo `{"tarjeta": "01", "accion": "resena"}`, también como `text/plain`. Negocio sin plantilla: una de sus acciones (`resena`, `carta`, `whatsapp`, `instagram` o `contacto`). Con plantilla: el id de uno de sus botones visibles (por ejemplo `reservar`), que se guarda con su tipo | `204` si se guardó; `400` si la tarjeta no está activa, no tiene negocio o su negocio no tiene ese botón |
+| `GET /api/negocio/<id>` | Resumen para el panel del negocio: visitas y acciones de hoy (desde la medianoche en Chile) y de los últimos 7 días, por origen, por tarjeta y por acción, más las 10 lecturas más recientes entre visitas y acciones, y los `botones` del negocio (id, texto y tipo, en orden). Solo cuenta las tarjetas del negocio (no la 00) | `{"ok":true,"ahora":"…","desde":{"hoy":"…","semana":"…"},"negocio":{…},"tarjetas":[{"id":"01","etiqueta":"Mesón de caja","modo":"menu","activa":true}],"visitas":{"hoy":3,"semana":4,"origenes":{…},"tarjetas":{"01":3,"02":1}},"acciones":{"hoy":3,"semana":4,"acciones":{"resena":2,…},"tarjetas":{…}},"ultima":{…},"recientes":[{"tipo":"accion","fecha":"…","tarjeta":"02","detalle":"resena","dispositivo":"android"}],"botones":[{"id":"resena","texto":"Dejar reseña en Google","tipo":"resena"},…]}`; `404` si el negocio no existe |
 | `GET /api/contador` | Totales por origen, total general, última visita y las 10 lecturas más recientes. `ahora` es la hora del servidor, para calcular "hace X s" sin depender del reloj del teléfono | `{"ok":true,"ahora":"…","total":4,"origenes":{"nfc":2,"qr":1,"enlace":1},"ultima":{"fecha":"…","origen":"enlace"},"recientes":[{"id":4,"fecha":"…","origen":"enlace","dispositivo":"android"}]}` |
 | `GET /api/salud` | Verifica que el Worker llega a la base | `{"ok":true,"base":"nfc-contador","visitas":0}` |
 
@@ -297,7 +302,23 @@ Avance según el plan del prototipo:
 | Enlace pegado en WhatsApp sin abrirlo | No suma: WhatsApp solo pide el ícono y no ejecuta la página |
 | Doble lectura de la tarjeta | La segunda sale como "Lectura repetida" y no suma |
 | Velocidad con datos móviles | Del toque al destino sin demora perceptible |
-| iPhone | Pendiente (requiere iPhone XS o más nuevo para leer con solo acercar) |
+| iPhone | Funciona (confirmado por Felipe el 11 de diciembre) |
+
+### Plan de plantillas por negocio (11 al 16 de diciembre de 2026)
+
+| Paso | Qué | Estado |
+|---|---|---|
+| 0 | Resguardo de la tarjeta 01, `verificar:01` y retiro de los vaciados de producción | Hecho (PR #17) |
+| 1 | Entorno de pruebas aparte (`nfc-pasarela-pruebas` + `nfc-pruebas`) | Hecho (PR #18) |
+| 2 | Registro v2 (plantillas, catálogo de botones, contenidos) y validador | Hecho (PR #19) |
+| 3 | Ficha genérica `/n/` y salto desde `/t/` | Hecho (PR #20) |
+| 4 | Acciones por botón (migración 0003) | Hecho (PR #21) |
+| 5 | Panel genérico para todos los negocios, incluida la clínica | Hecho (PR #22 y #23) |
+| 6 | Paso a producción | Desplegado el 16 de diciembre con `verificar:01` en OK; falta la prueba física de la tarjeta 01 y del QR del stand |
+
+En producción ya están la ficha `/n/`, la API por botón, la migración 0003 y el panel genérico.
+Ningún negocio de producción usa plantilla todavía: la clínica (tarjetas 01 y 02) sigue con su
+ficha propia en `/l/`. Moverla a la plantilla queda para cuando Felipe lo decida.
 
 ## Límites y observaciones
 

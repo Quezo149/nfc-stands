@@ -1,5 +1,10 @@
 # Stands y tarjetas NFC — prototipo
 
+> **La pasarela real está en [`pasarela/`](pasarela/README.md)**: Cloudflare Workers + D1 en
+> `https://nfc.quezito.net`, con conteo de visitas por NFC, QR y enlace, fichas de negocio
+> (propias en `/l/` o armadas desde plantillas en `/n/`) y un panel por negocio. Lo que sigue
+> describe la demo simulada original de GitHub Pages, que no se conecta a la pasarela real.
+
 Cada chip NFC (y su QR de respaldo) guarda una URL fija: `https://<dominio>/t/?id=<ID>`.
 La página `t/` busca el ID en `data/links.json` y redirige al destino. Para cambiar a dónde lleva un stand, solo se edita el JSON.
 
