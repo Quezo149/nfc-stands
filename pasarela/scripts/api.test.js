@@ -114,3 +114,36 @@ test('con plantilla: se rechazan botones que el negocio no muestra, sin guardar'
     assert.deepEqual(r.escrituras, [], `${tarjeta} ${accion}`);
   }
 });
+
+// Resumen para el panel (/api/negocio/<id>), con una base que devuelve filas fijas.
+async function resumen(id) {
+  const env = entorno();
+  env.DB.batch = async (consultas) => {
+    assert.equal(consultas.length, 3);
+    return [
+      { results: [{ origen: 'nfc', tarjeta: '01', n: 3, hoy: 1 }, { origen: 'qr', tarjeta: '01', n: 2, hoy: 0 }] },
+      { results: [{ accion: 'resena', tarjeta: '01', n: 2, hoy: 1 }, { accion: 'carta', tarjeta: '01', n: 1, hoy: 0 }] },
+      { results: [{ tipo: 'accion', fecha: '2026-12-11T19:00:00.000Z', tarjeta: '01', detalle: 'resena', dispositivo: 'android' }] },
+    ];
+  };
+  const r = await atenderApi(new Request(`https://pruebas.example/api/negocio/${id}`), env);
+  return { estado: r.status, datos: await r.json() };
+}
+
+test('resumen de la clínica (panel de la tarjeta 01): mismas claves y conteos que antes', async () => {
+  const { estado, datos } = await resumen('dental-puerto-blanco');
+  assert.equal(estado, 200);
+  assert.deepEqual(Object.keys(datos), ['ok', 'ahora', 'desde', 'negocio', 'tarjetas', 'visitas', 'acciones', 'ultima', 'recientes']);
+  assert.deepEqual(datos.negocio, {
+    id: 'dental-puerto-blanco', nombre: 'Clínica Dental Puerto Blanco',
+    giro: 'Odontología general y estética · Providencia', color: '#2a6f97', ficticio: true,
+  });
+  assert.deepEqual(datos.tarjetas, [
+    { id: '01', etiqueta: 'Recepción', modo: 'menu', activa: true },
+    { id: '02', etiqueta: 'Sala de espera', modo: 'directo', activa: true },
+  ]);
+  assert.deepEqual(datos.visitas, { hoy: 1, semana: 5, origenes: { nfc: 3, qr: 2, enlace: 0 }, tarjetas: { '01': 5, '02': 0 } });
+  assert.deepEqual(datos.acciones, {
+    hoy: 1, semana: 3, acciones: { resena: 2, whatsapp: 0, carta: 1, instagram: 0 }, tarjetas: { '01': 3, '02': 0 },
+  });
+});
